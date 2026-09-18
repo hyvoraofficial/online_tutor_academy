@@ -3,7 +3,7 @@ import { IsEnum, IsNotEmpty } from 'class-validator';
 
 export enum LeaveStatus {
   APPROVED = 'approved',
-  REJECTED = 'rejected'
+  REJECTED = 'rejected',
 }
 
 export class ApproveLeaveDto {

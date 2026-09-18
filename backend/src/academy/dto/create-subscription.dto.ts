@@ -1,15 +1,22 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsNumber, IsEnum, IsDateString, IsOptional } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsNumber,
+  IsEnum,
+  IsDateString,
+  IsOptional,
+} from 'class-validator';
 
 export enum PlanName {
   GROWTH = 'growth',
   ENTERPRISE = 'enterprise',
-  BASIC = 'basic'
+  BASIC = 'basic',
 }
 
 export enum BillingCycle {
   MONTHLY = 'monthly',
-  YEARLY = 'yearly'
+  YEARLY = 'yearly',
 }
 
 export class CreateSubscriptionDto {
@@ -18,7 +25,7 @@ export class CreateSubscriptionDto {
   @IsNotEmpty()
   planName: PlanName;
 
-  @ApiProperty({ example: 2500.00, description: 'Price of the billing period' })
+  @ApiProperty({ example: 2500.0, description: 'Price of the billing period' })
   @IsNumber()
   @IsNotEmpty()
   price: number;

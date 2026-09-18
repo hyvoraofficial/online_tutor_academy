@@ -1,21 +1,33 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsEnum, IsDateString, IsOptional } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsEnum,
+  IsDateString,
+  IsOptional,
+} from 'class-validator';
 
 export enum ExamType {
   TERM = 'term',
   FINAL = 'final',
   QUIZ = 'quiz',
   CLASS_TEST = 'class_test',
-  MID_TERM = 'mid_term'
+  MID_TERM = 'mid_term',
 }
 
 export class CreateExamDto {
-  @ApiProperty({ example: 'First Terminal Examination 2026', description: 'Name of the exam schedule block' })
+  @ApiProperty({
+    example: 'First Terminal Examination 2026',
+    description: 'Name of the exam schedule block',
+  })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({ example: 'Syllabus testing for term 1 modules', required: false })
+  @ApiProperty({
+    example: 'Syllabus testing for term 1 modules',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   description?: string;

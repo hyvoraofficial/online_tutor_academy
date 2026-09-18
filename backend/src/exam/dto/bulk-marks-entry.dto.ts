@@ -4,7 +4,10 @@ import { Type } from 'class-transformer';
 import { EnterMarksDto } from './enter-marks.dto';
 
 export class BulkMarksEntryDto {
-  @ApiProperty({ example: 'ep111111-1111-1111-1111-111111111111', description: 'Exam Paper UUID' })
+  @ApiProperty({
+    example: 'ep111111-1111-1111-1111-111111111111',
+    description: 'Exam Paper UUID',
+  })
   @IsUUID()
   @IsNotEmpty()
   examPaperId: string;

@@ -3,8 +3,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
 
-const dbUrl = process.env.DATABASE_URL || "postgresql://postgres.krewbjxfqyngxbwfsgfc:HYVORA_EduERP@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true";
-const isRemote = dbUrl.includes('supabase') || dbUrl.includes('aws') || dbUrl.includes('pooler');
+const dbUrl =
+  process.env.DATABASE_URL ||
+  'postgresql://postgres.krewbjxfqyngxbwfsgfc:HYVORA_EduERP@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true';
+const isRemote =
+  dbUrl.includes('supabase') ||
+  dbUrl.includes('aws') ||
+  dbUrl.includes('pooler');
 const pool = new Pool({
   connectionString: dbUrl,
   ssl: isRemote ? { rejectUnauthorized: false } : undefined,
@@ -17,7 +22,9 @@ async function runE2ECheck() {
 
   try {
     // 1. Verify Academy
-    let academy = await prisma.academy.findFirst({ where: { deletedAt: null } });
+    let academy = await prisma.academy.findFirst({
+      where: { deletedAt: null },
+    });
     if (!academy) {
       console.log('Seeding default demo Academy...');
       academy = await prisma.academy.create({
@@ -28,11 +35,15 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Academy Verified: ${academy.name} (id: ${academy.id}, subdomain: ${academy.subdomain})`);
+    console.log(
+      `[PASS] Academy Verified: ${academy.name} (id: ${academy.id}, subdomain: ${academy.subdomain})`,
+    );
 
     // 2. Verify / Create Admin User
     const adminEmail = 'admin@hyvora.com';
-    let adminUser = await prisma.user.findFirst({ where: { academyId: academy.id, email: adminEmail } });
+    let adminUser = await prisma.user.findFirst({
+      where: { academyId: academy.id, email: adminEmail },
+    });
     if (!adminUser) {
       const hash = await bcrypt.hash('admin123', 10);
       adminUser = await prisma.user.create({
@@ -46,10 +57,14 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Admin User Verified: ${adminUser.email} (id: ${adminUser.id})`);
+    console.log(
+      `[PASS] Admin User Verified: ${adminUser.email} (id: ${adminUser.id})`,
+    );
 
     // 3. Verify / Create Branch
-    let branch = await prisma.branch.findFirst({ where: { academyId: academy.id, deletedAt: null } });
+    let branch = await prisma.branch.findFirst({
+      where: { academyId: academy.id, deletedAt: null },
+    });
     if (!branch) {
       branch = await prisma.branch.create({
         data: {
@@ -66,10 +81,14 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Branch Verified: ${branch.name} (id: ${branch.id}, code: ${branch.code})`);
+    console.log(
+      `[PASS] Branch Verified: ${branch.name} (id: ${branch.id}, code: ${branch.code})`,
+    );
 
     // 4. Verify / Create Course
-    let course = await prisma.course.findFirst({ where: { academyId: academy.id, branchId: branch.id, deletedAt: null } });
+    let course = await prisma.course.findFirst({
+      where: { academyId: academy.id, branchId: branch.id, deletedAt: null },
+    });
     if (!course) {
       course = await prisma.course.create({
         data: {
@@ -85,7 +104,9 @@ async function runE2ECheck() {
     console.log(`[PASS] Course Verified: ${course.name} (id: ${course.id})`);
 
     // 5. Verify / Create Subject
-    let subject = await prisma.subject.findFirst({ where: { academyId: academy.id, courseId: course.id, deletedAt: null } });
+    let subject = await prisma.subject.findFirst({
+      where: { academyId: academy.id, courseId: course.id, deletedAt: null },
+    });
     if (!subject) {
       subject = await prisma.subject.create({
         data: {
@@ -101,7 +122,14 @@ async function runE2ECheck() {
     console.log(`[PASS] Subject Verified: ${subject.name} (id: ${subject.id})`);
 
     // 6. Verify / Create Batch
-    let batch = await prisma.batch.findFirst({ where: { academyId: academy.id, branchId: branch.id, courseId: course.id, deletedAt: null } });
+    let batch = await prisma.batch.findFirst({
+      where: {
+        academyId: academy.id,
+        branchId: branch.id,
+        courseId: course.id,
+        deletedAt: null,
+      },
+    });
     if (!batch) {
       batch = await prisma.batch.create({
         data: {
@@ -121,7 +149,9 @@ async function runE2ECheck() {
 
     // 7. Verify / Create Teacher
     const teacherEmail = 'teacher@hyvora.com';
-    let teacherUser = await prisma.user.findFirst({ where: { academyId: academy.id, email: teacherEmail } });
+    let teacherUser = await prisma.user.findFirst({
+      where: { academyId: academy.id, email: teacherEmail },
+    });
     if (!teacherUser) {
       const hash = await bcrypt.hash('teacher123', 10);
       teacherUser = await prisma.user.create({
@@ -135,7 +165,9 @@ async function runE2ECheck() {
         },
       });
     }
-    let teacher = await prisma.teacher.findFirst({ where: { userId: teacherUser.id } });
+    let teacher = await prisma.teacher.findFirst({
+      where: { userId: teacherUser.id },
+    });
     if (!teacher) {
       teacher = await prisma.teacher.create({
         data: {
@@ -148,11 +180,15 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Teacher Verified: ${teacherUser.firstName} ${teacherUser.lastName} (id: ${teacher.id})`);
+    console.log(
+      `[PASS] Teacher Verified: ${teacherUser.firstName} ${teacherUser.lastName} (id: ${teacher.id})`,
+    );
 
     // 8. Verify / Create Student
     const studentEmail = 'arjun@hyvora.com';
-    let studentUser = await prisma.user.findFirst({ where: { academyId: academy.id, email: studentEmail } });
+    let studentUser = await prisma.user.findFirst({
+      where: { academyId: academy.id, email: studentEmail },
+    });
     if (!studentUser) {
       const hash = await bcrypt.hash('student123', 10);
       studentUser = await prisma.user.create({
@@ -167,7 +203,9 @@ async function runE2ECheck() {
         },
       });
     }
-    let student = await prisma.student.findFirst({ where: { userId: studentUser.id } });
+    let student = await prisma.student.findFirst({
+      where: { userId: studentUser.id },
+    });
     if (!student) {
       student = await prisma.student.create({
         data: {
@@ -186,11 +224,13 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Student Verified: ${studentUser.firstName} ${studentUser.lastName} (admission: ${student.admissionNumber}, id: ${student.id})`);
+    console.log(
+      `[PASS] Student Verified: ${studentUser.firstName} ${studentUser.lastName} (admission: ${student.admissionNumber}, id: ${student.id})`,
+    );
 
     // 9. Create / Verify Study Material
     let material = await prisma.studyMaterial.findFirst({
-      where: { academyId: academy.id, subjectId: subject.id, deletedAt: null }
+      where: { academyId: academy.id, subjectId: subject.id, deletedAt: null },
     });
     if (!material) {
       material = await prisma.studyMaterial.create({
@@ -213,7 +253,9 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Study Material Verified: ${material.title} (id: ${material.id})`);
+    console.log(
+      `[PASS] Study Material Verified: ${material.title} (id: ${material.id})`,
+    );
 
     // 10. Verify Student Study Material Query
     const studentMaterials = await prisma.studyMaterial.findMany({
@@ -226,17 +268,28 @@ async function runE2ECheck() {
           {
             AND: [
               { accessLevel: 'batch_only' },
-              { batches: { some: { batchId: student.batchId, deletedAt: null } } },
+              {
+                batches: {
+                  some: { batchId: student.batchId, deletedAt: null },
+                },
+              },
             ],
           },
         ],
       },
     });
-    console.log(`[PASS] Student Material Query Returned ${studentMaterials.length} materials for Student Batch.`);
+    console.log(
+      `[PASS] Student Material Query Returned ${studentMaterials.length} materials for Student Batch.`,
+    );
 
     // 11. Create / Verify Assignment
     let assignment = await prisma.assignment.findFirst({
-      where: { academyId: academy.id, batchId: batch.id, subjectId: subject.id, deletedAt: null }
+      where: {
+        academyId: academy.id,
+        batchId: batch.id,
+        subjectId: subject.id,
+        deletedAt: null,
+      },
     });
     if (!assignment) {
       assignment = await prisma.assignment.create({
@@ -252,18 +305,31 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Assignment Verified: ${assignment.title} (id: ${assignment.id})`);
+    console.log(
+      `[PASS] Assignment Verified: ${assignment.title} (id: ${assignment.id})`,
+    );
 
     // 12. Verify Student Assignment Query
     const studentAssignments = await prisma.assignment.findMany({
-      where: { academyId: academy.id, batchId: student.batchId, deletedAt: null },
+      where: {
+        academyId: academy.id,
+        batchId: student.batchId,
+        deletedAt: null,
+      },
     });
-    console.log(`[PASS] Student Assignment Query Returned ${studentAssignments.length} assignments for Student Batch.`);
+    console.log(
+      `[PASS] Student Assignment Query Returned ${studentAssignments.length} assignments for Student Batch.`,
+    );
 
     // 13. Create Attendance Record
     const attendanceDate = new Date('2026-08-11');
     let attendance = await prisma.attendance.findFirst({
-      where: { batchId: batch.id, date: attendanceDate, subjectId: subject.id, deletedAt: null }
+      where: {
+        batchId: batch.id,
+        date: attendanceDate,
+        subjectId: subject.id,
+        deletedAt: null,
+      },
     });
     if (!attendance) {
       attendance = await prisma.attendance.create({
@@ -284,7 +350,9 @@ async function runE2ECheck() {
         },
       });
     }
-    console.log(`[PASS] Attendance Record Verified: Batch ${batch.name}, Subject ${subject.name}, Status Present.`);
+    console.log(
+      `[PASS] Attendance Record Verified: Batch ${batch.name}, Subject ${subject.name}, Status Present.`,
+    );
 
     console.log('--- ALL E2E VERIFICATION CHECKS PASSED SUCCESSFULLY 🚀 ---');
   } catch (err) {

@@ -1,8 +1,23 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiParam, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiHeader,
+  ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AcademyService } from './academy.service';
 import { CreateAcademyDto } from './dto/create-academy.dto';
@@ -25,7 +40,9 @@ export class AcademyController {
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard, JwtAuthGuard, RbacGuard)
   @RequirePermissions('settings:read')
-  @ApiOperation({ summary: 'Retrieve settings and branding variables for active tenant' })
+  @ApiOperation({
+    summary: 'Retrieve settings and branding variables for active tenant',
+  })
   async getSettings(@Req() req: any) {
     const data = await this.academyService.findOne(req.tenant.id);
     return {
@@ -40,7 +57,9 @@ export class AcademyController {
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard, JwtAuthGuard, RbacGuard)
   @RequirePermissions('settings:update')
-  @ApiOperation({ summary: 'Update settings and branding variables for active tenant' })
+  @ApiOperation({
+    summary: 'Update settings and branding variables for active tenant',
+  })
   async updateSettings(@Req() req: any, @Body() dto: UpdateAcademySettingsDto) {
     const data = await this.academyService.updateSettings(req.tenant.id, dto);
     return {
@@ -98,9 +117,14 @@ export class AcademyController {
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermissions('academies:manage')
-  @ApiOperation({ summary: 'Super-Admin: Update academy operational status (active/inactive)' })
+  @ApiOperation({
+    summary: 'Super-Admin: Update academy operational status (active/inactive)',
+  })
   @ApiParam({ name: 'id', description: 'Academy institution UUID' })
-  async updateStatus(@Param('id') id: string, @Body() dto: UpdateAcademyStatusDto) {
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateAcademyStatusDto,
+  ) {
     const data = await this.academyService.updateStatus(id, dto);
     return {
       success: true,
@@ -116,7 +140,10 @@ export class AcademyController {
   @RequirePermissions('subscriptions:manage')
   @ApiOperation({ summary: 'Super-Admin: Update billing plan for academy' })
   @ApiParam({ name: 'id', description: 'Academy institution UUID' })
-  async addSubscription(@Param('id') id: string, @Body() dto: CreateSubscriptionDto) {
+  async addSubscription(
+    @Param('id') id: string,
+    @Body() dto: CreateSubscriptionDto,
+  ) {
     const data = await this.academyService.addSubscription(id, dto);
     return {
       success: true,

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { SendNotificationDto } from './dto/send-notification.dto';
@@ -18,7 +22,9 @@ export class NotificationService {
     });
 
     if (exists) {
-      throw new BadRequestException(`Template "${dto.name}" for delivery type "${dto.type}" is already configured.`);
+      throw new BadRequestException(
+        `Template "${dto.name}" for delivery type "${dto.type}" is already configured.`,
+      );
     }
 
     return this.prisma.notificationTemplate.create({
@@ -76,7 +82,10 @@ export class NotificationService {
     } catch (err: any) {
       await this.prisma.notification.update({
         where: { id: notificationId },
-        data: { status: 'failed', failureReason: err.message || 'Transit failure.' },
+        data: {
+          status: 'failed',
+          failureReason: err.message || 'Transit failure.',
+        },
       });
     }
   }
@@ -112,7 +121,11 @@ export class NotificationService {
   async triggerTemplate(academyId: string, dto: TriggerTemplateDto) {
     // 1. Resolve template
     const template = await this.prisma.notificationTemplate.findFirst({
-      where: { academyId, name: dto.templateName.toUpperCase(), deletedAt: null },
+      where: {
+        academyId,
+        name: dto.templateName.toUpperCase(),
+        deletedAt: null,
+      },
     });
 
     if (!template) {
@@ -147,7 +160,9 @@ export class NotificationService {
     });
 
     if (!notification) {
-      throw new NotFoundException(`Notification details with ID "${id}" not found.`);
+      throw new NotFoundException(
+        `Notification details with ID "${id}" not found.`,
+      );
     }
 
     return this.prisma.notification.update({

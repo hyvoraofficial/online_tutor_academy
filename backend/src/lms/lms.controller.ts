@@ -1,8 +1,27 @@
-import { 
-  Controller, Get, Post, Delete, Body, Param, Query, Req, Res, UseGuards, HttpCode, HttpStatus, UseInterceptors, UploadedFile 
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth, ApiConsumes 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { LmsService } from './lms.service';
@@ -37,9 +56,13 @@ export class LmsController {
   async getStorageUploadParameters(
     @Req() req: any,
     @Query('fileName') fileName: string,
-    @Query('fileType') fileType: string
+    @Query('fileType') fileType: string,
   ) {
-    const data = await this.lmsService.getStorageUploadParameters(req.tenant.id, fileName, fileType);
+    const data = await this.lmsService.getStorageUploadParameters(
+      req.tenant.id,
+      fileName,
+      fileType,
+    );
     return {
       success: true,
       data,
@@ -56,11 +79,13 @@ export class LmsController {
   @RequirePermissions('materials:create')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload local file & publish study material (Teacher/Admin only)' })
+  @ApiOperation({
+    summary: 'Upload local file & publish study material (Teacher/Admin only)',
+  })
   async uploadMaterial(
     @Req() req: any,
     @UploadedFile() file: any,
-    @Body() body: any
+    @Body() body: any,
   ) {
     const teacherId = req.user.id;
     let batchIds: string[] = [];
@@ -71,19 +96,27 @@ export class LmsController {
         try {
           batchIds = JSON.parse(body.batchIds);
         } catch {
-          batchIds = body.batchIds.split(',').map((s: string) => s.trim()).filter(Boolean);
+          batchIds = body.batchIds
+            .split(',')
+            .map((s: string) => s.trim())
+            .filter(Boolean);
         }
       }
     }
 
-    const data = await this.lmsService.uploadAndCreateMaterial(req.tenant.id, teacherId, file, {
-      title: body.title,
-      description: body.description,
-      subjectId: body.subjectId,
-      materialType: body.materialType,
-      accessLevel: body.accessLevel || 'batch_only',
-      batchIds,
-    });
+    const data = await this.lmsService.uploadAndCreateMaterial(
+      req.tenant.id,
+      teacherId,
+      file,
+      {
+        title: body.title,
+        description: body.description,
+        subjectId: body.subjectId,
+        materialType: body.materialType,
+        accessLevel: body.accessLevel || 'batch_only',
+        batchIds,
+      },
+    );
 
     return {
       success: true,
@@ -94,10 +127,24 @@ export class LmsController {
 
   @Get('materials')
   @RequirePermissions('materials:read')
-  @ApiOperation({ summary: 'List study materials matching search/batch filters' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search materials by title' })
-  @ApiQuery({ name: 'subjectId', required: false, description: 'Filter materials by Subject UUID' })
-  @ApiQuery({ name: 'batchId', required: false, description: 'Filter materials mapped to Batch UUID' })
+  @ApiOperation({
+    summary: 'List study materials matching search/batch filters',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search materials by title',
+  })
+  @ApiQuery({
+    name: 'subjectId',
+    required: false,
+    description: 'Filter materials by Subject UUID',
+  })
+  @ApiQuery({
+    name: 'batchId',
+    required: false,
+    description: 'Filter materials mapped to Batch UUID',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   async findAllMaterials(
@@ -106,7 +153,7 @@ export class LmsController {
     @Query('subjectId') subjectId?: string,
     @Query('batchId') batchId?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
@@ -128,10 +175,16 @@ export class LmsController {
 
   @Get('materials/:id/access-url')
   @RequirePermissions('materials:read')
-  @ApiOperation({ summary: 'Generate secure signed URL for study material file access' })
+  @ApiOperation({
+    summary: 'Generate secure signed URL for study material file access',
+  })
   @ApiParam({ name: 'id', description: 'Study Material UUID' })
   async getMaterialAccessUrl(@Req() req: any, @Param('id') id: string) {
-    const data = await this.lmsService.getMaterialAccessUrl(req.tenant.id, req.user, id);
+    const data = await this.lmsService.getMaterialAccessUrl(
+      req.tenant.id,
+      req.user,
+      id,
+    );
     return {
       success: true,
       data,
@@ -141,9 +194,15 @@ export class LmsController {
 
   @Get('materials/:id/download')
   @RequirePermissions('materials:read')
-  @ApiOperation({ summary: 'Direct stream/download endpoint for study material file' })
+  @ApiOperation({
+    summary: 'Direct stream/download endpoint for study material file',
+  })
   @ApiParam({ name: 'id', description: 'Study Material UUID' })
-  async downloadMaterialFile(@Req() req: any, @Param('id') id: string, @Res() res: any) {
+  async downloadMaterialFile(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Res() res: any,
+  ) {
     return this.lmsService.downloadMaterialFile(req.tenant.id, id, res);
   }
 
@@ -166,8 +225,12 @@ export class LmsController {
   @ApiOperation({ summary: 'Publish new study materials (Teacher/Admin only)' })
   async createMaterial(@Req() req: any, @Body() dto: CreateStudyMaterialDto) {
     // In production, teacherId matches active user's teacher record
-    const teacherId = req.user.id; 
-    const data = await this.lmsService.createMaterial(req.tenant.id, teacherId, dto);
+    const teacherId = req.user.id;
+    const data = await this.lmsService.createMaterial(
+      req.tenant.id,
+      teacherId,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -194,7 +257,9 @@ export class LmsController {
 
   @Get('videos')
   @RequirePermissions('materials:read')
-  @ApiOperation({ summary: 'List video lectures matching search/batch filters' })
+  @ApiOperation({
+    summary: 'List video lectures matching search/batch filters',
+  })
   @ApiQuery({ name: 'search', required: false })
   @ApiQuery({ name: 'batchId', required: false })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -204,7 +269,7 @@ export class LmsController {
     @Query('search') search?: string,
     @Query('batchId') batchId?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
@@ -240,9 +305,16 @@ export class LmsController {
   @HttpCode(HttpStatus.CREATED)
   @RequirePermissions('materials:create')
   @ApiOperation({ summary: 'Publish new video lecture (Teacher/Admin only)' })
-  async createVideoLecture(@Req() req: any, @Body() dto: CreateVideoLectureDto) {
+  async createVideoLecture(
+    @Req() req: any,
+    @Body() dto: CreateVideoLectureDto,
+  ) {
     const teacherId = req.user.id;
-    const data = await this.lmsService.createVideoLecture(req.tenant.id, teacherId, dto);
+    const data = await this.lmsService.createVideoLecture(
+      req.tenant.id,
+      teacherId,
+      dto,
+    );
     return {
       success: true,
       data,

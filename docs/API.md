@@ -322,3 +322,55 @@ Every request must specify the active tenant. The system detects the tenant via:
     }
   }
   ```
+
+---
+
+## 9. Live Classes & Recorded Classes Integration Module
+
+### Architecture & Workflow Overview
+HYVORA EduERP provides a product-level workflow connecting a completed `LiveClass` to its manually uploaded `RecordedClass`.
+
+**Workflow**:
+1. **Live Class Execution**: Teacher/Admin conducts class and marks it `completed`.
+2. **Upload Recording Action**: UI displays "Upload Recording" CTA on completed live classes.
+3. **Metadata Auto-Fill**: Recorded Class form opens with `liveClassId`, automatically pre-filling Course, Batch, Subject, Teacher, and Title.
+4. **Manual Video Upload**: Teacher/Admin manually uploads an MP4 video or provides an external URL. Direct browser-to-Supabase private storage signed upload is used.
+5. **Duplicate Protection**: Backend ensures only one active recording per Live Class session.
+6. **Publication**: Teacher/Admin publishes the recording for batch students to stream with progress tracking (90% auto-completion).
+
+> **IMPORTANT ARCHITECTURAL NOTE**:
+> HYVORA EduERP does not automatically retrieve recordings from Jitsi, Google Meet, Microsoft Teams, Zoom, or other meeting providers. Teachers/Admins manually upload recordings obtained from those platforms or from physical classroom recordings.
+
+### Get Associated Recording for Live Class
+* **Endpoint**: `/api/v1/live-classes/:id/recording`
+* **Method**: `GET`
+* **Auth Required**: Yes
+* **Permissions**: `live_classes:read`
+* **Success Response (`200 OK`)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "hasRecording": true,
+      "recording": {
+        "id": "rc111111-1111-1111-1111-111111111111",
+        "title": "Lecture: Physics — Laws of Motion",
+        "status": "published",
+        "durationSeconds": 3600
+      }
+    },
+    "message": "Associated recording details retrieved."
+  }
+  ```
+
+### List Recorded Classes with Live Class Association
+* **Endpoint**: `/api/v1/recorded-classes?liveClassId=<uuid>`
+* **Method**: `GET`
+* **Auth Required**: Yes
+* **Permissions**: `recorded_classes:read`
+* **Query Parameters**:
+  * `liveClassId` (optional): Filter recordings linked to a specific Live Class.
+  * `courseId` (optional): Filter by course UUID.
+  * `batchId` (optional): Filter by batch UUID.
+  * `status` (optional): Filter by status (`draft`, `published`, `archived`).
+

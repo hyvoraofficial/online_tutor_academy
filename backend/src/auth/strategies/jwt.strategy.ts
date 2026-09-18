@@ -8,16 +8,23 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private readonly configService: ConfigService,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('jwt.secret') || 'hyvora-default-secret-key-super-secure-2026',
+      secretOrKey:
+        configService.get<string>('jwt.secret') ||
+        'hyvora-default-secret-key-super-secure-2026',
     });
   }
 
-  async validate(payload: { sub: string; email: string; academyId: string; role: string }) {
+  async validate(payload: {
+    sub: string;
+    email: string;
+    academyId: string;
+    role: string;
+  }) {
     // 1. Primary lookup by user ID and active status
     let user = await this.prisma.user.findFirst({
       where: {

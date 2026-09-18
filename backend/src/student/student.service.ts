@@ -11,12 +11,20 @@ export class StudentService {
   constructor(
     private readonly studentRepository: StudentRepository,
     private readonly emailService: EmailService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
   ) {}
 
   async findAll(
     academyId: string,
-    filters: { search?: string; status?: string; branchId?: string; courseId?: string; batchId?: string; limit?: number; page?: number }
+    filters: {
+      search?: string;
+      status?: string;
+      branchId?: string;
+      courseId?: string;
+      batchId?: string;
+      limit?: number;
+      page?: number;
+    },
   ) {
     return this.studentRepository.findAll(academyId, filters);
   }
@@ -41,21 +49,26 @@ export class StudentService {
     const result = await this.studentRepository.create(academyId, dto);
 
     // Dynamic Login URL formulation (falling back to frontend dev server if domain settings aren't defined)
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3001';
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3001';
     const loginUrl = `${frontendUrl}/login`;
 
     // Fire welcome email asynchronously
-    this.emailService.sendWelcomeEmail(result.email, {
-      academyName: result.branchName ? `Hyvora Academy (${result.branchName} Branch)` : 'Hyvora Academy',
-      studentName: `${result.firstName} ${result.lastName}`,
-      loginUrl,
-      studentEmail: result.email,
-      generatedPassword: result.temporaryPassword,
-      supportContact: 'support@hyvora.com',
-    }).catch(err => {
-      // Log errors but do not block response payload return
-      console.error('Failed to deliver welcome email:', err);
-    });
+    this.emailService
+      .sendWelcomeEmail(result.email, {
+        academyName: result.branchName
+          ? `Hyvora Academy (${result.branchName} Branch)`
+          : 'Hyvora Academy',
+        studentName: `${result.firstName} ${result.lastName}`,
+        loginUrl,
+        studentEmail: result.email,
+        generatedPassword: result.temporaryPassword,
+        supportContact: 'support@hyvora.com',
+      })
+      .catch((err) => {
+        // Log errors but do not block response payload return
+        console.error('Failed to deliver welcome email:', err);
+      });
 
     return result;
   }

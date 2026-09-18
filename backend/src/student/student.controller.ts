@@ -1,8 +1,25 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Req, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { StudentService } from './student.service';
 import { CreateStudentDto } from './dto/create-student.dto';
@@ -28,7 +45,10 @@ export class StudentController {
   @Get('profile/me')
   @ApiOperation({ summary: 'Get current logged-in student profile details' })
   async findMe(@Req() req: any) {
-    const data = await this.studentService.findOneByUser(req.tenant.id, req.user.id);
+    const data = await this.studentService.findOneByUser(
+      req.tenant.id,
+      req.user.id,
+    );
     return {
       success: true,
       data,
@@ -39,8 +59,14 @@ export class StudentController {
   @Get('profile/me/attendance-summary')
   @ApiOperation({ summary: 'Get current student attendance summary' })
   async getMyAttendanceSummary(@Req() req: any) {
-    const student = await this.studentService.findOneByUser(req.tenant.id, req.user.id);
-    const data = await this.studentService.getAttendanceSummary(req.tenant.id, student.id);
+    const student = await this.studentService.findOneByUser(
+      req.tenant.id,
+      req.user.id,
+    );
+    const data = await this.studentService.getAttendanceSummary(
+      req.tenant.id,
+      student.id,
+    );
     return {
       success: true,
       data,
@@ -51,8 +77,14 @@ export class StudentController {
   @Get('profile/me/fee-summary')
   @ApiOperation({ summary: 'Get current student fee summary' })
   async getMyFeeSummary(@Req() req: any) {
-    const student = await this.studentService.findOneByUser(req.tenant.id, req.user.id);
-    const data = await this.studentService.getFeeSummary(req.tenant.id, student.id);
+    const student = await this.studentService.findOneByUser(
+      req.tenant.id,
+      req.user.id,
+    );
+    const data = await this.studentService.getFeeSummary(
+      req.tenant.id,
+      student.id,
+    );
     return {
       success: true,
       data,
@@ -63,11 +95,31 @@ export class StudentController {
   @Get()
   @RequirePermissions('students:read')
   @ApiOperation({ summary: 'List all students under tenant academy' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search students by name, email, or admission number' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter students by user status (active/inactive)' })
-  @ApiQuery({ name: 'branchId', required: false, description: 'Filter students by branch ID' })
-  @ApiQuery({ name: 'courseId', required: false, description: 'Filter students by course ID' })
-  @ApiQuery({ name: 'batchId', required: false, description: 'Filter students by batch ID' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search students by name, email, or admission number',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter students by user status (active/inactive)',
+  })
+  @ApiQuery({
+    name: 'branchId',
+    required: false,
+    description: 'Filter students by branch ID',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter students by course ID',
+  })
+  @ApiQuery({
+    name: 'batchId',
+    required: false,
+    description: 'Filter students by batch ID',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   @ApiResponse({ status: 250, description: 'Success catalog payload return' })
@@ -79,11 +131,11 @@ export class StudentController {
     @Query('courseId') courseId?: string,
     @Query('batchId') batchId?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
-    
+
     const data = await this.studentService.findAll(req.tenant.id, {
       search,
       status,
@@ -119,7 +171,10 @@ export class StudentController {
   @ApiOperation({ summary: 'Get attendance summary for a specific student ID' })
   @ApiParam({ name: 'id', description: 'Student UUID' })
   async getStudentAttendanceSummary(@Req() req: any, @Param('id') id: string) {
-    const data = await this.studentService.getAttendanceSummary(req.tenant.id, id);
+    const data = await this.studentService.getAttendanceSummary(
+      req.tenant.id,
+      id,
+    );
     return {
       success: true,
       data,
@@ -147,7 +202,7 @@ export class StudentController {
   async update(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: UpdateStudentDto
+    @Body() dto: UpdateStudentDto,
   ) {
     const data = await this.studentService.update(req.tenant.id, id, dto);
     return {
@@ -162,16 +217,22 @@ export class StudentController {
   @ApiOperation({ summary: 'Delete or soft delete a student profile' })
   @ApiParam({ name: 'id', description: 'Student UUID' })
   async remove(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('id') id: string,
-    @Query('permanent') permanent?: string
+    @Query('permanent') permanent?: string,
   ) {
     const isPermanent = permanent === 'true' || permanent === '1';
-    const data = await this.studentService.remove(req.tenant.id, id, isPermanent);
+    const data = await this.studentService.remove(
+      req.tenant.id,
+      id,
+      isPermanent,
+    );
     return {
       success: true,
       data,
-      message: isPermanent ? 'Student permanently deleted from database.' : 'Student profile soft-deleted.',
+      message: isPermanent
+        ? 'Student permanently deleted from database.'
+        : 'Student profile soft-deleted.',
     };
   }
 
@@ -182,7 +243,7 @@ export class StudentController {
   async assignBatch(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: AssignBatchDto
+    @Body() dto: AssignBatchDto,
   ) {
     const data = await this.studentService.assignBatch(req.tenant.id, id, dto);
     return {
@@ -197,7 +258,10 @@ export class StudentController {
   @ApiOperation({ summary: 'Get student attendance counts summary' })
   @ApiParam({ name: 'id', description: 'Student UUID' })
   async getAttendanceSummary(@Req() req: any, @Param('id') id: string) {
-    const data = await this.studentService.getAttendanceSummary(req.tenant.id, id);
+    const data = await this.studentService.getAttendanceSummary(
+      req.tenant.id,
+      id,
+    );
     return {
       success: true,
       data,
@@ -225,9 +289,13 @@ export class StudentController {
   async updatePhoto(
     @Req() req: any,
     @Param('id') id: string,
-    @Body('avatarId') avatarId: string
+    @Body('avatarId') avatarId: string,
   ) {
-    const data = await this.studentService.updatePhoto(req.tenant.id, id, avatarId);
+    const data = await this.studentService.updatePhoto(
+      req.tenant.id,
+      id,
+      avatarId,
+    );
     return {
       success: true,
       data,

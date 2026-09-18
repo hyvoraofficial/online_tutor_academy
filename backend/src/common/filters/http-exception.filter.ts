@@ -1,5 +1,10 @@
-import { 
-  ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger 
+import {
+  ExceptionFilter,
+  Catch,
+  ArgumentsHost,
+  HttpException,
+  HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
@@ -12,7 +17,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const status = 
+    const status =
       exception instanceof HttpException
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
@@ -24,10 +29,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const responseBody = exception.getResponse() as any;
       errorCode = exception.name || 'HTTP_EXCEPTION';
-      errorMessage = typeof responseBody === 'string' ? responseBody : responseBody.message || exception.message;
-      
+      errorMessage =
+        typeof responseBody === 'string'
+          ? responseBody
+          : responseBody.message || exception.message;
+
       // Extract detailed validation errors from class-validator
-      if (status === HttpStatus.BAD_REQUEST && responseBody && typeof responseBody === 'object' && responseBody.message) {
+      if (
+        status === HttpStatus.BAD_REQUEST &&
+        responseBody &&
+        typeof responseBody === 'object' &&
+        responseBody.message
+      ) {
         errorCode = 'VALIDATION_ERROR';
         errorDetails = responseBody.message;
       }
@@ -35,7 +48,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       errorMessage = exception.message;
       this.logger.error(
         `Unhanded Error: ${exception.message}`,
-        exception.stack
+        exception.stack,
       );
     }
 
@@ -49,7 +62,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     // Log request failure context
     this.logger.warn(
-      `[${request.method}] ${request.url} - Status ${status} - Error: ${displayMessage}`
+      `[${request.method}] ${request.url} - Status ${status} - Error: ${displayMessage}`,
     );
 
     response.status(status).json({

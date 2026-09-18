@@ -12,6 +12,8 @@ import { useToast } from '@/providers/ToastProvider';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { examService, StudentReportCard } from '@/services/exam.service';
+import { ReportCardModal } from '@/components/shared/ReportCardModal';
 
 export interface ExamResultRow {
   id: string;
@@ -49,6 +51,24 @@ export default function AdminResultsPage() {
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | 'PASS' | 'FAIL'>('ALL');
   const [selectedResult, setSelectedResult] = React.useState<ExamResultRow | null>(null);
+
+  // Admin Student Report Card State
+  const [reportCardData, setReportCardData] = React.useState<StudentReportCard | null>(null);
+  const [isReportCardOpen, setIsReportCardOpen] = React.useState(false);
+  const [isLoadingReportCard, setIsLoadingReportCard] = React.useState(false);
+
+  const handleOpenAdminReportCard = async (studentId: string) => {
+    setIsReportCardOpen(true);
+    setIsLoadingReportCard(true);
+    try {
+      const data = await examService.getStudentReportCard(studentId);
+      setReportCardData(data);
+    } catch (err: any) {
+      toast('Failed to load report card', err.message || 'Could not fetch student report card.', 'error');
+    } finally {
+      setIsLoadingReportCard(false);
+    }
+  };
 
   // 1. Initial Load Branches
   React.useEffect(() => {
@@ -538,10 +558,10 @@ export default function AdminResultsPage() {
                           <Button 
                             variant="outline" 
                             size="sm"
-                            onClick={() => setSelectedResult(r)}
-                            className="h-8 text-[11px] gap-1 cursor-pointer border-slate-200 text-slate-700 bg-white hover:bg-slate-50"
+                            onClick={() => handleOpenAdminReportCard(r.studentId)}
+                            className="h-8 text-xs font-bold gap-1 cursor-pointer border-indigo-200 text-indigo-700 bg-white hover:bg-indigo-50 shadow-2xs"
                           >
-                            <FileText className="w-3 h-3" /> View Transcript
+                            <Download className="w-3.5 h-3.5" /> Download Report Card
                           </Button>
                         </td>
                       </tr>
@@ -642,13 +662,29 @@ export default function AdminResultsPage() {
               <Button variant="outline" size="sm" onClick={() => setSelectedResult(null)} className="cursor-pointer border-slate-200 text-slate-700">
                 Close
               </Button>
-              <Button size="sm" onClick={() => window.print()} className="gap-2 cursor-pointer">
-                <Download className="w-3.5 h-3.5" /> Download PDF Transcript
+              <Button 
+                size="sm" 
+                onClick={() => {
+                  if (selectedResult) {
+                    handleOpenAdminReportCard(selectedResult.studentId);
+                  }
+                }} 
+                className="gap-2 cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+              >
+                <Download className="w-3.5 h-3.5" /> Download Full Official Report Card
               </Button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Official Academic Report Card Modal */}
+      <ReportCardModal
+        isOpen={isReportCardOpen}
+        onClose={() => setIsReportCardOpen(false)}
+        reportCard={reportCardData}
+        loading={isLoadingReportCard}
+      />
     </div>
   );
 }

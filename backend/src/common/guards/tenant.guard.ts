@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -7,14 +13,13 @@ export class TenantGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    
+
     // Extract subdomain from header, query parameter, or host header
-    let subdomain = (
-      request.headers['x-academy-subdomain'] || 
-      request.query?.subdomain || 
-      request.query?.tenant || 
-      request.query?.x_subdomain
-    );
+    let subdomain =
+      request.headers['x-academy-subdomain'] ||
+      request.query?.subdomain ||
+      request.query?.tenant ||
+      request.query?.x_subdomain;
 
     // Fallback resolution from Host header (e.g., demo.hyvora.com)
     if (!subdomain && request.headers.host) {
@@ -49,11 +54,15 @@ export class TenantGuard implements CanActivate {
     }
 
     if (!academy) {
-      throw new NotFoundException(`Academy tenant with subdomain "${subdomain}" not registered on HYVORA.`);
+      throw new NotFoundException(
+        `Academy tenant with subdomain "${subdomain}" not registered on HYVORA.`,
+      );
     }
 
     if (academy.status !== 'active') {
-      throw new BadRequestException(`Academy "${academy.name}" status is suspended or inactive.`);
+      throw new BadRequestException(
+        `Academy "${academy.name}" status is suspended or inactive.`,
+      );
     }
 
     // Attach active tenant info to request object

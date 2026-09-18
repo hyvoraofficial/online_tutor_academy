@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CreateSubjectDto } from './dto/create-subject.dto';
@@ -18,21 +22,27 @@ export class AcademicService {
       where: { id: dto.branchId, academyId, deletedAt: null },
     });
     if (!branch) {
-      throw new BadRequestException('The selected Branch is invalid or inactive.');
+      throw new BadRequestException(
+        'The selected Branch is invalid or inactive.',
+      );
     }
 
     const codeExists = await this.prisma.course.findFirst({
       where: { branchId: dto.branchId, code: dto.code, deletedAt: null },
     });
     if (codeExists) {
-      throw new BadRequestException(`Course code "${dto.code}" is already defined in this Branch.`);
+      throw new BadRequestException(
+        `Course code "${dto.code}" is already defined in this Branch.`,
+      );
     }
 
     const nameExists = await this.prisma.course.findFirst({
       where: { branchId: dto.branchId, name: dto.name, deletedAt: null },
     });
     if (nameExists) {
-      throw new BadRequestException(`Course name "${dto.name}" already exists in this Branch.`);
+      throw new BadRequestException(
+        `Course name "${dto.name}" already exists in this Branch.`,
+      );
     }
 
     return this.prisma.$transaction(async (tx: any) => {
@@ -55,9 +65,15 @@ export class AcademicService {
             where: { courseId: course.id, name: sub.name, deletedAt: null },
           });
           if (subNameExists) {
-            throw new BadRequestException(`Subject "${sub.name}" is already defined in this course.`);
+            throw new BadRequestException(
+              `Subject "${sub.name}" is already defined in this course.`,
+            );
           }
-          const subCode = (sub.code || sub.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase() || 'SUB').slice(0, 50);
+          const subCode = (
+            sub.code ||
+            sub.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase() ||
+            'SUB'
+          ).slice(0, 50);
 
           await tx.subject.create({
             data: {
@@ -80,9 +96,15 @@ export class AcademicService {
     });
   }
 
-  private async resolveBranchId(academyId: string, branchId?: string): Promise<string | undefined> {
+  private async resolveBranchId(
+    academyId: string,
+    branchId?: string,
+  ): Promise<string | undefined> {
     if (!branchId) return undefined;
-    const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(branchId);
+    const isUuid =
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+        branchId,
+      );
     if (isUuid) return branchId;
     const branch = await this.prisma.branch.findFirst({
       where: {
@@ -99,7 +121,13 @@ export class AcademicService {
 
   async findAllCourses(
     academyId: string,
-    filters: { search?: string; branchId?: string; status?: string; page?: number; limit?: number }
+    filters: {
+      search?: string;
+      branchId?: string;
+      status?: string;
+      page?: number;
+      limit?: number;
+    },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 100;
@@ -111,7 +139,10 @@ export class AcademicService {
     };
 
     if (filters.branchId) {
-      const resolvedId = await this.resolveBranchId(academyId, filters.branchId);
+      const resolvedId = await this.resolveBranchId(
+        academyId,
+        filters.branchId,
+      );
       if (resolvedId) {
         whereClause.branchId = resolvedId;
       }
@@ -178,46 +209,62 @@ export class AcademicService {
       where: { academyId, subjectId, deletedAt: null },
     });
     if (attendanceCount > 0) {
-      throw new BadRequestException(`Cannot delete subject because attendance logs exist. Archive or deactivate instead.`);
+      throw new BadRequestException(
+        `Cannot delete subject because attendance logs exist. Archive or deactivate instead.`,
+      );
     }
 
     const materialCount = await this.prisma.studyMaterial.count({
       where: { academyId, subjectId, deletedAt: null },
     });
     if (materialCount > 0) {
-      throw new BadRequestException(`Cannot delete subject because study materials exist. Archive or deactivate instead.`);
+      throw new BadRequestException(
+        `Cannot delete subject because study materials exist. Archive or deactivate instead.`,
+      );
     }
 
     const scheduleCount = await this.prisma.classSchedule.count({
       where: { academyId, subjectId, deletedAt: null },
     });
     if (scheduleCount > 0) {
-      throw new BadRequestException(`Cannot delete subject because class schedules are active. Archive or deactivate instead.`);
+      throw new BadRequestException(
+        `Cannot delete subject because class schedules are active. Archive or deactivate instead.`,
+      );
     }
 
     const teacherSubCount = await this.prisma.teacherSubject.count({
       where: { academyId, subjectId, deletedAt: null },
     });
     if (teacherSubCount > 0) {
-      throw new BadRequestException(`Cannot delete subject because teacher assignments exist. Archive or deactivate instead.`);
+      throw new BadRequestException(
+        `Cannot delete subject because teacher assignments exist. Archive or deactivate instead.`,
+      );
     }
 
     const assignmentCount = await this.prisma.assignment.count({
       where: { academyId, subjectId, deletedAt: null },
     });
     if (assignmentCount > 0) {
-      throw new BadRequestException(`Cannot delete subject because student assignments exist. Archive or deactivate instead.`);
+      throw new BadRequestException(
+        `Cannot delete subject because student assignments exist. Archive or deactivate instead.`,
+      );
     }
 
     const examCount = await this.prisma.examPaper.count({
       where: { academyId, subjectId, deletedAt: null },
     });
     if (examCount > 0) {
-      throw new BadRequestException(`Cannot delete subject because exam papers exist. Archive or deactivate instead.`);
+      throw new BadRequestException(
+        `Cannot delete subject because exam papers exist. Archive or deactivate instead.`,
+      );
     }
   }
 
-  async updateCourse(academyId: string, id: string, dto: Partial<CreateCourseDto>) {
+  async updateCourse(
+    academyId: string,
+    id: string,
+    dto: Partial<CreateCourseDto>,
+  ) {
     const course = await this.findOneCourse(academyId, id);
 
     if (dto.code && dto.code !== course.code) {
@@ -226,7 +273,9 @@ export class AcademicService {
         where: { branchId, code: dto.code, deletedAt: null, NOT: { id } },
       });
       if (codeExists) {
-        throw new BadRequestException(`Course code "${dto.code}" is already defined in this Branch.`);
+        throw new BadRequestException(
+          `Course code "${dto.code}" is already defined in this Branch.`,
+        );
       }
     }
 
@@ -236,7 +285,9 @@ export class AcademicService {
         where: { branchId, name: dto.name, deletedAt: null, NOT: { id } },
       });
       if (nameExists) {
-        throw new BadRequestException(`Course name "${dto.name}" already exists in this Branch.`);
+        throw new BadRequestException(
+          `Course name "${dto.name}" already exists in this Branch.`,
+        );
       }
     }
 
@@ -266,14 +317,28 @@ export class AcademicService {
             } else {
               if (sub.name) {
                 const subNameExists = await tx.subject.findFirst({
-                  where: { courseId: id, name: sub.name, deletedAt: null, NOT: { id: sub.id } },
+                  where: {
+                    courseId: id,
+                    name: sub.name,
+                    deletedAt: null,
+                    NOT: { id: sub.id },
+                  },
                 });
                 if (subNameExists) {
-                  throw new BadRequestException(`Subject "${sub.name}" already exists in this course.`);
+                  throw new BadRequestException(
+                    `Subject "${sub.name}" already exists in this course.`,
+                  );
                 }
               }
 
-              const subCode = sub.code ? sub.code.toUpperCase() : (sub.name ? sub.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase().slice(0, 50) : undefined);
+              const subCode = sub.code
+                ? sub.code.toUpperCase()
+                : sub.name
+                  ? sub.name
+                      .replace(/[^a-zA-Z0-9]/g, '-')
+                      .toUpperCase()
+                      .slice(0, 50)
+                  : undefined;
 
               await tx.subject.update({
                 where: { id: sub.id },
@@ -291,9 +356,15 @@ export class AcademicService {
               where: { courseId: id, name: sub.name, deletedAt: null },
             });
             if (subNameExists) {
-              throw new BadRequestException(`Subject "${sub.name}" already exists in this course.`);
+              throw new BadRequestException(
+                `Subject "${sub.name}" already exists in this course.`,
+              );
             }
-            const subCode = (sub.code || sub.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase() || 'SUB').slice(0, 50);
+            const subCode = (
+              sub.code ||
+              sub.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase() ||
+              'SUB'
+            ).slice(0, 50);
 
             await tx.subject.create({
               data: {
@@ -314,7 +385,11 @@ export class AcademicService {
     });
   }
 
-  async removeCourse(academyId: string, id: string, permanent: boolean = false) {
+  async removeCourse(
+    academyId: string,
+    id: string,
+    permanent: boolean = false,
+  ) {
     const course = await this.prisma.course.findFirst({
       where: { id, academyId },
     });
@@ -336,7 +411,9 @@ export class AcademicService {
       where: { courseId: id, deletedAt: null },
     });
     if (studentCount > 0) {
-      throw new BadRequestException(`Cannot delete course because ${studentCount} students are enrolled. Archive instead.`);
+      throw new BadRequestException(
+        `Cannot delete course because ${studentCount} students are enrolled. Archive instead.`,
+      );
     }
 
     const now = new Date();
@@ -366,10 +443,16 @@ export class AcademicService {
       where: { courseId: course.id, name: dto.name, deletedAt: null },
     });
     if (nameExists) {
-      throw new BadRequestException(`Subject "${dto.name}" is already defined under this course.`);
+      throw new BadRequestException(
+        `Subject "${dto.name}" is already defined under this course.`,
+      );
     }
 
-    const code = (dto.code || dto.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase() || 'SUB').slice(0, 50);
+    const code = (
+      dto.code ||
+      dto.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase() ||
+      'SUB'
+    ).slice(0, 50);
 
     return this.prisma.subject.create({
       data: {
@@ -415,7 +498,11 @@ export class AcademicService {
     return subject;
   }
 
-  async removeSubject(academyId: string, id: string, permanent: boolean = false) {
+  async removeSubject(
+    academyId: string,
+    id: string,
+    permanent: boolean = false,
+  ) {
     const subject = await this.prisma.subject.findFirst({
       where: { id, academyId },
     });
@@ -443,19 +530,37 @@ export class AcademicService {
     });
   }
 
-  async updateSubject(academyId: string, id: string, dto: Partial<CreateSubjectDto> & { status?: string }) {
+  async updateSubject(
+    academyId: string,
+    id: string,
+    dto: Partial<CreateSubjectDto> & { status?: string },
+  ) {
     const subject = await this.findOneSubject(academyId, id);
 
     if (dto.name && dto.name !== subject.name) {
       const nameExists = await this.prisma.subject.findFirst({
-        where: { courseId: subject.courseId, name: dto.name, deletedAt: null, NOT: { id } },
+        where: {
+          courseId: subject.courseId,
+          name: dto.name,
+          deletedAt: null,
+          NOT: { id },
+        },
       });
       if (nameExists) {
-        throw new BadRequestException(`Subject "${dto.name}" already exists under this course.`);
+        throw new BadRequestException(
+          `Subject "${dto.name}" already exists under this course.`,
+        );
       }
     }
 
-    const codeToUpdate = dto.code ? dto.code.toUpperCase() : (dto.name ? dto.name.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase().slice(0, 50) : undefined);
+    const codeToUpdate = dto.code
+      ? dto.code.toUpperCase()
+      : dto.name
+        ? dto.name
+            .replace(/[^a-zA-Z0-9]/g, '-')
+            .toUpperCase()
+            .slice(0, 50)
+        : undefined;
 
     return this.prisma.subject.update({
       where: { id },
@@ -471,7 +576,13 @@ export class AcademicService {
 
   async assignTeacherSubject(
     academyId: string,
-    dto: { branchId: string; courseId: string; subjectId: string; batchId?: string; teacherId: string }
+    dto: {
+      branchId: string;
+      courseId: string;
+      subjectId: string;
+      batchId?: string;
+      teacherId: string;
+    },
   ) {
     const course = await this.prisma.course.findFirst({
       where: {
@@ -534,7 +645,9 @@ export class AcademicService {
     }
 
     if (!subject) {
-      throw new BadRequestException(`No subjects defined under course "${course.name}". Please add subjects to this course first.`);
+      throw new BadRequestException(
+        `No subjects defined under course "${course.name}". Please add subjects to this course first.`,
+      );
     }
 
     let batch = null;
@@ -621,7 +734,10 @@ export class AcademicService {
     });
   }
 
-  async getTeacherAssignments(academyId: string, filters: { teacherId?: string; subjectId?: string }) {
+  async getTeacherAssignments(
+    academyId: string,
+    filters: { teacherId?: string; subjectId?: string },
+  ) {
     const where: any = { academyId, deletedAt: null };
     if (filters.teacherId) where.teacherId = filters.teacherId;
     if (filters.subjectId) where.subjectId = filters.subjectId;
@@ -643,7 +759,8 @@ export class AcademicService {
     const assignment = await this.prisma.teacherSubject.findFirst({
       where: { id, academyId, deletedAt: null },
     });
-    if (!assignment) throw new NotFoundException('Teacher subject assignment not found.');
+    if (!assignment)
+      throw new NotFoundException('Teacher subject assignment not found.');
 
     return this.prisma.teacherSubject.update({
       where: { id },
@@ -660,14 +777,18 @@ export class AcademicService {
       where: { id: dto.branchId, academyId, deletedAt: null },
     });
     if (!branch) {
-      throw new BadRequestException('The selected Branch is invalid or inactive.');
+      throw new BadRequestException(
+        'The selected Branch is invalid or inactive.',
+      );
     }
 
     const course = await this.prisma.course.findFirst({
       where: { id: dto.courseId, academyId, deletedAt: null },
     });
     if (!course) {
-      throw new BadRequestException('The selected Course is invalid or inactive.');
+      throw new BadRequestException(
+        'The selected Course is invalid or inactive.',
+      );
     }
 
     // Uniqueness constraint check: batch code unique within branch
@@ -675,7 +796,9 @@ export class AcademicService {
       where: { branchId: dto.branchId, code: dto.code, deletedAt: null },
     });
     if (codeExists) {
-      throw new BadRequestException(`Batch with code "${dto.code}" already exists in this Branch.`);
+      throw new BadRequestException(
+        `Batch with code "${dto.code}" already exists in this Branch.`,
+      );
     }
 
     return this.prisma.batch.create({
@@ -695,7 +818,14 @@ export class AcademicService {
 
   async findAllBatches(
     academyId: string,
-    filters: { search?: string; branchId?: string; courseId?: string; status?: string; page?: number; limit?: number }
+    filters: {
+      search?: string;
+      branchId?: string;
+      courseId?: string;
+      status?: string;
+      page?: number;
+      limit?: number;
+    },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 100;
@@ -704,7 +834,10 @@ export class AcademicService {
     const whereClause: any = { academyId, deletedAt: null };
 
     if (filters.branchId) {
-      const resolvedId = await this.resolveBranchId(academyId, filters.branchId);
+      const resolvedId = await this.resolveBranchId(
+        academyId,
+        filters.branchId,
+      );
       if (resolvedId) {
         whereClause.branchId = resolvedId;
       }
@@ -750,7 +883,11 @@ export class AcademicService {
     };
   }
 
-  async updateBatch(academyId: string, id: string, dto: Partial<CreateBatchDto>) {
+  async updateBatch(
+    academyId: string,
+    id: string,
+    dto: Partial<CreateBatchDto>,
+  ) {
     const batch = await this.findOneBatch(academyId, id);
 
     if (dto.code && dto.code !== batch.code) {
@@ -759,7 +896,9 @@ export class AcademicService {
         where: { branchId, code: dto.code, deletedAt: null, NOT: { id } },
       });
       if (codeExists) {
-        throw new BadRequestException(`Batch with code "${dto.code}" already exists in this Branch.`);
+        throw new BadRequestException(
+          `Batch with code "${dto.code}" already exists in this Branch.`,
+        );
       }
     }
 
@@ -786,7 +925,9 @@ export class AcademicService {
       where: { batchId: id, deletedAt: null },
     });
     if (studentCount > 0) {
-      throw new BadRequestException(`Cannot delete batch because ${studentCount} students are enrolled.`);
+      throw new BadRequestException(
+        `Cannot delete batch because ${studentCount} students are enrolled.`,
+      );
     }
 
     return this.prisma.batch.update({
@@ -850,7 +991,9 @@ export class AcademicService {
       where: { id: dto.teacherId, academyId, deletedAt: null },
     });
     if (!teacher) {
-      throw new BadRequestException('Teacher profile is invalid or deactivated.');
+      throw new BadRequestException(
+        'Teacher profile is invalid or deactivated.',
+      );
     }
 
     // Check teacher collision on same day/time slot
@@ -865,7 +1008,9 @@ export class AcademicService {
     });
 
     if (collision) {
-      throw new BadRequestException(`Teacher is already scheduled to teach in another classroom at this day/time.`);
+      throw new BadRequestException(
+        `Teacher is already scheduled to teach in another classroom at this day/time.`,
+      );
     }
 
     return this.prisma.classSchedule.create({
@@ -882,7 +1027,10 @@ export class AcademicService {
     });
   }
 
-  async findSchedules(academyId: string, filters: { batchId?: string; teacherId?: string }) {
+  async findSchedules(
+    academyId: string,
+    filters: { batchId?: string; teacherId?: string },
+  ) {
     const whereClause: any = { academyId, deletedAt: null };
     if (filters.batchId) whereClause.batchId = filters.batchId;
     if (filters.teacherId) whereClause.teacherId = filters.teacherId;
@@ -894,10 +1042,7 @@ export class AcademicService {
         subject: true,
         teacher: { include: { user: true } },
       },
-      orderBy: [
-        { dayOfWeek: 'asc' },
-        { startTime: 'asc' },
-      ],
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
     });
   }
 

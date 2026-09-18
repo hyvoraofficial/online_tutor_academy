@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 import { UpdateTeacherDto } from './dto/update-teacher.dto';
@@ -7,7 +11,8 @@ import { ApproveLeaveDto } from './dto/approve-leave.dto';
 import * as bcrypt from 'bcrypt';
 
 function generateSecureTeacherPassword(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+  const chars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
   let password = '';
   for (let i = 0; i < 12; i++) {
     password += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -19,7 +24,9 @@ function getTeacherPassword(user: any, employeeNumber: string): string {
   if (user?.initialPassword) {
     return user.initialPassword;
   }
-  const code = (employeeNumber || 'TCH').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const code = (employeeNumber || 'TCH')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
   return `Tch#${code}2026!`;
 }
 
@@ -32,14 +39,18 @@ export class TeacherService {
       where: { academyId, email: dto.email, deletedAt: null },
     });
     if (emailExists) {
-      throw new BadRequestException(`Email "${dto.email}" is already registered.`);
+      throw new BadRequestException(
+        `Email "${dto.email}" is already registered.`,
+      );
     }
 
     const employeeExists = await this.prisma.teacher.findFirst({
       where: { academyId, employeeNumber: dto.employeeNumber, deletedAt: null },
     });
     if (employeeExists) {
-      throw new BadRequestException(`Employee number "${dto.employeeNumber}" is already assigned.`);
+      throw new BadRequestException(
+        `Employee number "${dto.employeeNumber}" is already assigned.`,
+      );
     }
 
     // Lookup default TEACHER role
@@ -54,7 +65,9 @@ export class TeacherService {
     }
 
     if (!teacherRole) {
-      throw new BadRequestException('Role config for "TEACHER" not initialized.');
+      throw new BadRequestException(
+        'Role config for "TEACHER" not initialized.',
+      );
     }
 
     const temporaryPassword = generateSecureTeacherPassword();
@@ -110,7 +123,7 @@ export class TeacherService {
 
   async findAll(
     academyId: string,
-    filters: { search?: string; page?: number; limit?: number }
+    filters: { search?: string; page?: number; limit?: number },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 100;
@@ -120,7 +133,11 @@ export class TeacherService {
       deletedAt: null,
     };
 
-    if (academyId && academyId !== 'platform' && academyId !== 'platform-global') {
+    if (
+      academyId &&
+      academyId !== 'platform' &&
+      academyId !== 'platform-global'
+    ) {
       whereClause.OR = [
         { academyId },
         { academyId: 'a1111111-1111-1111-1111-111111111111' },
@@ -143,10 +160,7 @@ export class TeacherService {
       ];
 
       if (whereClause.OR) {
-        whereClause.AND = [
-          { OR: whereClause.OR },
-          { OR: searchTerms },
-        ];
+        whereClause.AND = [{ OR: whereClause.OR }, { OR: searchTerms }];
         delete whereClause.OR;
       } else {
         whereClause.OR = searchTerms;
@@ -313,7 +327,10 @@ export class TeacherService {
         await tx.teacher.delete({ where: { id } });
         await tx.userRole.deleteMany({ where: { userId: teacher.userId } });
         await tx.user.delete({ where: { id: teacher.userId } });
-        return { success: true, message: 'Teacher deleted permanently from database.' };
+        return {
+          success: true,
+          message: 'Teacher deleted permanently from database.',
+        };
       });
     }
 
@@ -382,7 +399,7 @@ export class TeacherService {
     teacherId: string,
     leaveId: string,
     approvedById: string,
-    dto: ApproveLeaveDto
+    dto: ApproveLeaveDto,
   ) {
     const leave = await this.prisma.teacherLeave.findFirst({
       where: { id: leaveId, teacherId, academyId, deletedAt: null },
@@ -417,8 +434,20 @@ export class TeacherService {
     } catch (err) {
       // Return fallback demo schedules structure
       return [
-        { dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:00', subject: 'Algebra-I', room: 'Classroom-4' },
-        { dayOfWeek: 'Wednesday', startTime: '11:00', endTime: '12:00', subject: 'Calculus-II', room: 'Lab-A' },
+        {
+          dayOfWeek: 'Monday',
+          startTime: '09:00',
+          endTime: '10:00',
+          subject: 'Algebra-I',
+          room: 'Classroom-4',
+        },
+        {
+          dayOfWeek: 'Wednesday',
+          startTime: '11:00',
+          endTime: '12:00',
+          subject: 'Calculus-II',
+          room: 'Lab-A',
+        },
       ];
     }
   }
@@ -478,7 +507,12 @@ export class TeacherService {
             },
             teacherSubjects: {
               where: { deletedAt: null },
-              include: { subject: true, batch: true, course: true, branch: true },
+              include: {
+                subject: true,
+                batch: true,
+                course: true,
+                branch: true,
+              },
             },
           },
         });
@@ -488,8 +522,13 @@ export class TeacherService {
     if (!teacher) {
       const user = await this.prisma.user.findUnique({ where: { id: userId } });
       if (user) {
-        const defaultAcademy = await this.prisma.academy.findFirst({ where: { deletedAt: null } });
-        const defaultAcademyId = academyId || defaultAcademy?.id || 'a1111111-1111-1111-1111-111111111111';
+        const defaultAcademy = await this.prisma.academy.findFirst({
+          where: { deletedAt: null },
+        });
+        const defaultAcademyId =
+          academyId ||
+          defaultAcademy?.id ||
+          'a1111111-1111-1111-1111-111111111111';
         const empCode = `TCH-${Math.floor(1000 + Math.random() * 9000)}`;
         teacher = await this.prisma.teacher.create({
           data: {
@@ -508,7 +547,12 @@ export class TeacherService {
             },
             teacherSubjects: {
               where: { deletedAt: null },
-              include: { subject: true, batch: true, course: true, branch: true },
+              include: {
+                subject: true,
+                batch: true,
+                course: true,
+                branch: true,
+              },
             },
           },
         });
@@ -516,7 +560,9 @@ export class TeacherService {
     }
 
     if (!teacher) {
-      throw new NotFoundException(`Teacher profile not found for this user account.`);
+      throw new NotFoundException(
+        `Teacher profile not found for this user account.`,
+      );
     }
 
     return teacher;

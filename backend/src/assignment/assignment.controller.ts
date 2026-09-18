@@ -1,8 +1,24 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Req, Query, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Req,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AssignmentService } from './assignment.service';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
@@ -32,9 +48,15 @@ export class AssignmentController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequirePermissions('assignments:create')
-  @ApiOperation({ summary: 'Create a new homework assignment task (Teacher only)' })
+  @ApiOperation({
+    summary: 'Create a new homework assignment task (Teacher only)',
+  })
   async create(@Req() req: any, @Body() dto: CreateAssignmentDto) {
-    const data = await this.assignmentService.create(req.tenant.id, req.user.id, dto);
+    const data = await this.assignmentService.create(
+      req.tenant.id,
+      req.user.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -45,14 +67,25 @@ export class AssignmentController {
   @Get()
   @RequirePermissions('assignments:read')
   @ApiOperation({ summary: 'List all homework assignments' })
-  @ApiQuery({ name: 'batchId', required: false, description: 'Filter by Batch UUID' })
-  @ApiQuery({ name: 'subjectId', required: false, description: 'Filter by Subject UUID' })
+  @ApiQuery({
+    name: 'batchId',
+    required: false,
+    description: 'Filter by Batch UUID',
+  })
+  @ApiQuery({
+    name: 'subjectId',
+    required: false,
+    description: 'Filter by Subject UUID',
+  })
   async findAll(
     @Req() req: any,
     @Query('batchId') batchId?: string,
-    @Query('subjectId') subjectId?: string
+    @Query('subjectId') subjectId?: string,
   ) {
-    const data = await this.assignmentService.findAll(req.tenant.id, { batchId, subjectId });
+    const data = await this.assignmentService.findAll(req.tenant.id, {
+      batchId,
+      subjectId,
+    });
     return {
       success: true,
       data,
@@ -98,9 +131,14 @@ export class AssignmentController {
   async submit(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: SubmitAssignmentDto
+    @Body() dto: SubmitAssignmentDto,
   ) {
-    const data = await this.assignmentService.submit(req.tenant.id, req.user.id, id, dto);
+    const data = await this.assignmentService.submit(
+      req.tenant.id,
+      req.user.id,
+      id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -110,10 +148,15 @@ export class AssignmentController {
 
   @Get(':id/submissions')
   @RequirePermissions('assignments:read')
-  @ApiOperation({ summary: 'List student submissions details for review (Teacher/Admin)' })
+  @ApiOperation({
+    summary: 'List student submissions details for review (Teacher/Admin)',
+  })
   @ApiParam({ name: 'id', description: 'Assignment UUID' })
   async findSubmissions(@Req() req: any, @Param('id') id: string) {
-    const data = await this.assignmentService.findSubmissions(req.tenant.id, id);
+    const data = await this.assignmentService.findSubmissions(
+      req.tenant.id,
+      id,
+    );
     return {
       success: true,
       data,
@@ -125,8 +168,14 @@ export class AssignmentController {
   @RequirePermissions('assignments:read')
   @ApiOperation({ summary: 'Get details of specific submission' })
   @ApiParam({ name: 'submissionId', description: 'Submission UUID' })
-  async findOneSubmission(@Req() req: any, @Param('submissionId') submissionId: string) {
-    const data = await this.assignmentService.findOneSubmission(req.tenant.id, submissionId);
+  async findOneSubmission(
+    @Req() req: any,
+    @Param('submissionId') submissionId: string,
+  ) {
+    const data = await this.assignmentService.findOneSubmission(
+      req.tenant.id,
+      submissionId,
+    );
     return {
       success: true,
       data,
@@ -136,14 +185,21 @@ export class AssignmentController {
 
   @Patch('submissions/:submissionId/grade')
   @RequirePermissions('assignments:update')
-  @ApiOperation({ summary: 'Grade submission and post feedback (Teacher review)' })
+  @ApiOperation({
+    summary: 'Grade submission and post feedback (Teacher review)',
+  })
   @ApiParam({ name: 'submissionId', description: 'Submission UUID' })
   async grade(
     @Req() req: any,
     @Param('submissionId') submissionId: string,
-    @Body() dto: GradeSubmissionDto
+    @Body() dto: GradeSubmissionDto,
   ) {
-    const data = await this.assignmentService.grade(req.tenant.id, req.user.id, submissionId, dto);
+    const data = await this.assignmentService.grade(
+      req.tenant.id,
+      req.user.id,
+      submissionId,
+      dto,
+    );
     return {
       success: true,
       data,

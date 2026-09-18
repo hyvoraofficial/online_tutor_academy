@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, Injectable, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
@@ -34,6 +40,26 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'schedules:read',
     'branches:read',
     'users:read',
+    'live-classes:create',
+    'live-classes:read',
+    'live-classes:update',
+    'live-classes:delete',
+    'live-classes:manage',
+    'recorded-classes:create',
+    'recorded-classes:read',
+    'recorded-classes:update',
+    'recorded-classes:delete',
+    'recorded-classes:manage',
+    'live-exams:create',
+    'live-exams:read',
+    'live-exams:update',
+    'live-exams:delete',
+    'live-exams:manage',
+    'question-bank:create',
+    'question-bank:read',
+    'question-bank:update',
+    'question-bank:delete',
+    'question-bank:manage',
   ],
   STUDENT: [
     'materials:read',
@@ -48,6 +74,9 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'payments:create',
     'payments:read',
     'users:read',
+    'live-classes:read',
+    'recorded-classes:read',
+    'live-exams:read',
   ],
 };
 
@@ -55,32 +84,36 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
 export class RbacGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiredPermissions = this.reflector.getAllAndOverride<string[]>(
       PERMISSIONS_KEY,
-      [context.getHandler(), context.getClass()]
+      [context.getHandler(), context.getClass()],
     );
 
     const request = context.switchToHttp().getRequest();
     const user = request.user;
 
     if (!user) {
-      throw new UnauthorizedException('Authentication token missing or invalid session.');
+      throw new UnauthorizedException(
+        'Authentication token missing or invalid session.',
+      );
     }
 
     // Tenant Isolation Check: Verify authenticated user belongs to the requested tenant
     const requestTenant = request.tenant;
     if (
-      requestTenant && 
-      requestTenant.id !== 'platform' && 
-      user.academyId && 
+      requestTenant &&
+      requestTenant.id !== 'platform' &&
+      user.academyId &&
       user.role !== 'SUPER_ADMIN' &&
       user.academyId !== requestTenant.id
     ) {
-      throw new ForbiddenException(`Cross-tenant access forbidden: user does not belong to tenant "${requestTenant.name || requestTenant.id}".`);
+      throw new ForbiddenException(
+        `Cross-tenant access forbidden: user does not belong to tenant "${requestTenant.name || requestTenant.id}".`,
+      );
     }
 
     // If no specific permissions required for route, allow authenticated user
@@ -133,10 +166,14 @@ export class RbacGuard implements CanActivate {
     }
 
     // Validate presence of all required permissions
-    const hasClearance = requiredPermissions.every((perm) => userPermissionCodes.has(perm));
+    const hasClearance = requiredPermissions.every((perm) =>
+      userPermissionCodes.has(perm),
+    );
 
     if (!hasClearance) {
-      throw new ForbiddenException('Clearance level mismatch: user lacks required RBAC permissions.');
+      throw new ForbiddenException(
+        'Clearance level mismatch: user lacks required RBAC permissions.',
+      );
     }
 
     return true;

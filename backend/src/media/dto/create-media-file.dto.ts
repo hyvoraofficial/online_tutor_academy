@@ -4,16 +4,22 @@ import { IsNotEmpty, IsString, IsEnum, IsNumber } from 'class-validator';
 export enum AccessLevel {
   PUBLIC = 'public',
   PRIVATE = 'private',
-  RESTRICTED = 'restricted'
+  RESTRICTED = 'restricted',
 }
 
 export class CreateMediaFileDto {
-  @ApiProperty({ example: 'homework_assignment.pdf', description: 'Original filename' })
+  @ApiProperty({
+    example: 'homework_assignment.pdf',
+    description: 'Original filename',
+  })
   @IsString()
   @IsNotEmpty()
   originalFilename: string;
 
-  @ApiProperty({ example: 'application/pdf', description: 'Mime type description' })
+  @ApiProperty({
+    example: 'application/pdf',
+    description: 'Mime type description',
+  })
   @IsString()
   @IsNotEmpty()
   mimeType: string;

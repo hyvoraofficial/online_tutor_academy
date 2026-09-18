@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../media/storage.service';
 import { CreateStudyMaterialDto } from './dto/create-study-material.dto';
@@ -10,22 +15,32 @@ import * as fs from 'fs';
 export class LmsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storageService: StorageService
+    private readonly storageService: StorageService,
   ) {}
 
   // ==========================================
   // STORAGE & UPLOAD HELPERS
   // ==========================================
 
-  async getStorageUploadParameters(academyId: string, fileName: string, fileType: string) {
+  async getStorageUploadParameters(
+    academyId: string,
+    fileName: string,
+    fileType: string,
+  ) {
     const bucket = process.env.STORAGE_BUCKET_NAME || 'study-materials';
     const fileId = `file_${Math.random().toString(36).substring(2, 12)}`;
     const storagePath = `study-materials/${academyId}/${fileId}_${fileName}`;
-    const signedUrl = await this.storageService.createSignedUrl(bucket, storagePath, 3600);
+    const signedUrl = await this.storageService.createSignedUrl(
+      bucket,
+      storagePath,
+      3600,
+    );
 
     return {
       fileId,
-      uploadUrl: signedUrl || `https://supabase.co/storage/v1/object/${bucket}/${storagePath}`,
+      uploadUrl:
+        signedUrl ||
+        `https://supabase.co/storage/v1/object/${bucket}/${storagePath}`,
       storagePath,
       fields: {
         bucket,
@@ -42,7 +57,12 @@ export class LmsService {
   async uploadAndCreateMaterial(
     academyId: string,
     teacherUserId: string,
-    file: { originalname: string; mimetype: string; size: number; buffer?: Buffer },
+    file: {
+      originalname: string;
+      mimetype: string;
+      size: number;
+      buffer?: Buffer;
+    },
     dto: {
       title: string;
       description?: string;
@@ -50,7 +70,7 @@ export class LmsService {
       materialType?: string;
       accessLevel?: string;
       batchIds?: string[];
-    }
+    },
   ) {
     if (!file) {
       throw new BadRequestException('File is required for material upload.');
@@ -60,7 +80,9 @@ export class LmsService {
     const maxMB = parseInt(process.env.MAX_STUDY_MATERIAL_SIZE_MB || '50', 10);
     const maxLimitBytes = maxMB * 1024 * 1024;
     if (file.size > maxLimitBytes) {
-      throw new BadRequestException(`File size exceeds the maximum limit of ${maxMB}MB.`);
+      throw new BadRequestException(
+        `File size exceeds the maximum limit of ${maxMB}MB.`,
+      );
     }
     if (file.size === 0) {
       throw new BadRequestException('File is empty.');
@@ -69,10 +91,22 @@ export class LmsService {
     // 2. Validation: File extension
     const ext = path.extname(file.originalname).toLowerCase();
     const allowedExtensions = [
-      '.pdf', '.ppt', '.pptx', '.doc', '.docx', '.xls', '.xlsx', '.txt', '.png', '.jpg', '.jpeg'
+      '.pdf',
+      '.ppt',
+      '.pptx',
+      '.doc',
+      '.docx',
+      '.xls',
+      '.xlsx',
+      '.txt',
+      '.png',
+      '.jpg',
+      '.jpeg',
     ];
     if (!allowedExtensions.includes(ext)) {
-      throw new BadRequestException(`File extension "${ext}" is not supported. Allowed extensions: ${allowedExtensions.join(', ')}`);
+      throw new BadRequestException(
+        `File extension "${ext}" is not supported. Allowed extensions: ${allowedExtensions.join(', ')}`,
+      );
     }
 
     // 3. Subject validation
@@ -80,20 +114,26 @@ export class LmsService {
       const subject = await this.prisma.subject.findFirst({
         where: { id: dto.subjectId, academyId, deletedAt: null },
       });
-      if (!subject) throw new BadRequestException('Subject is invalid or deactivated.');
+      if (!subject)
+        throw new BadRequestException('Subject is invalid or deactivated.');
     }
 
     // 4. Construct collision-safe storage path
     const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
     const sanitizedFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
-    const firstBatchId = (dto.batchIds && dto.batchIds.length > 0) ? dto.batchIds[0] : 'general';
+    const firstBatchId =
+      dto.batchIds && dto.batchIds.length > 0 ? dto.batchIds[0] : 'general';
     const storagePath = `study-materials/${academyId}/${dto.subjectId || 'general'}/${firstBatchId}/${uniqueSuffix}_${sanitizedFilename}`;
     const bucketName = process.env.STORAGE_BUCKET_NAME || 'study-materials';
 
     // Save copy to local backend uploads directory for fallback zero-downtime streaming
     if (file.buffer) {
       try {
-        const uploadsDir = path.join(process.cwd(), 'uploads', 'study-materials');
+        const uploadsDir = path.join(
+          process.cwd(),
+          'uploads',
+          'study-materials',
+        );
         if (!fs.existsSync(uploadsDir)) {
           fs.mkdirSync(uploadsDir, { recursive: true });
         }
@@ -108,7 +148,12 @@ export class LmsService {
     let storageUploadSuccess = false;
     if (file.buffer) {
       try {
-        await this.storageService.uploadFile(bucketName, storagePath, file.buffer, file.mimetype || 'application/octet-stream');
+        await this.storageService.uploadFile(
+          bucketName,
+          storagePath,
+          file.buffer,
+          file.mimetype || 'application/octet-stream',
+        );
         storageUploadSuccess = true;
       } catch (err: any) {
         // Log storage upload warning but allow local fallback file to proceed
@@ -192,7 +237,11 @@ export class LmsService {
     }
   }
 
-  async getMaterialAccessUrl(academyId: string, user: { id: string; role?: string }, id: string) {
+  async getMaterialAccessUrl(
+    academyId: string,
+    user: { id: string; role?: string },
+    id: string,
+  ) {
     const material = await this.prisma.studyMaterial.findFirst({
       where: { id, academyId, deletedAt: null },
       include: {
@@ -212,9 +261,13 @@ export class LmsService {
       });
 
       if (student && student.batchId && material.accessLevel === 'batch_only') {
-        const isMapped = material.batches.some(b => b.batchId === student.batchId && !b.deletedAt);
+        const isMapped = material.batches.some(
+          (b) => b.batchId === student.batchId && !b.deletedAt,
+        );
         if (!isMapped && material.batches.length > 0) {
-          throw new ForbiddenException('You are not authorized to access this study material.');
+          throw new ForbiddenException(
+            'You are not authorized to access this study material.',
+          );
         }
       }
     }
@@ -226,7 +279,10 @@ export class LmsService {
     return {
       url: downloadUrl,
       expiresIn: 3600,
-      originalFilename: material.mediaFile?.originalFilename || material.title || 'study_material.pdf',
+      originalFilename:
+        material.mediaFile?.originalFilename ||
+        material.title ||
+        'study_material.pdf',
       mimeType: material.mediaFile?.mimeType || 'application/pdf',
       isExternal: false,
     };
@@ -246,13 +302,20 @@ export class LmsService {
       throw new NotFoundException(`Study material with ID "${id}" not found.`);
     }
 
-    const filename = material.mediaFile?.originalFilename || `${material.title.replace(/[^a-zA-Z0-9.-]/g, '_')}.pdf`;
+    const filename =
+      material.mediaFile?.originalFilename ||
+      `${material.title.replace(/[^a-zA-Z0-9.-]/g, '_')}.pdf`;
     const mimeType = material.mediaFile?.mimeType || 'application/pdf';
 
     // 1. Check if file exists in local uploads directory
     if (material.mediaFile?.storagePath) {
       const sanitizedName = path.basename(material.mediaFile.storagePath);
-      const localFilePath = path.join(process.cwd(), 'uploads', 'study-materials', sanitizedName);
+      const localFilePath = path.join(
+        process.cwd(),
+        'uploads',
+        'study-materials',
+        sanitizedName,
+      );
       if (fs.existsSync(localFilePath)) {
         res.setHeader('Content-Type', mimeType);
         res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
@@ -261,9 +324,13 @@ export class LmsService {
     }
 
     // 2. Generate clean dynamic PDF document for study material
-    const teacherName = material.teacher?.user ? `${material.teacher.user.firstName} ${material.teacher.user.lastName}` : 'Faculty Member';
+    const teacherName = material.teacher?.user
+      ? `${material.teacher.user.firstName} ${material.teacher.user.lastName}`
+      : 'Faculty Member';
     const subjectName = material.subject?.name || 'General';
-    const descriptionText = (material.description || 'Official academic study material document.').replace(/[()\\]/g, '');
+    const descriptionText = (
+      material.description || 'Official academic study material document.'
+    ).replace(/[()\\]/g, '');
     const cleanTitle = material.title.replace(/[()\\]/g, '');
 
     const pdfContent = `%PDF-1.4
@@ -318,16 +385,24 @@ startxref
 %%EOF`;
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${filename.endsWith('.pdf') ? filename : filename + '.pdf'}"`);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${filename.endsWith('.pdf') ? filename : filename + '.pdf'}"`,
+    );
     return res.send(Buffer.from(pdfContent));
   }
 
-  async createMaterial(academyId: string, teacherUserId: string, dto: CreateStudyMaterialDto) {
+  async createMaterial(
+    academyId: string,
+    teacherUserId: string,
+    dto: CreateStudyMaterialDto,
+  ) {
     if (dto.subjectId) {
       const subject = await this.prisma.subject.findFirst({
         where: { id: dto.subjectId, academyId, deletedAt: null },
       });
-      if (!subject) throw new BadRequestException('Subject is invalid or deactivated.');
+      if (!subject)
+        throw new BadRequestException('Subject is invalid or deactivated.');
     }
 
     return this.prisma.$transaction(async (tx: any) => {
@@ -371,7 +446,13 @@ startxref
 
   async findAllMaterials(
     academyId: string,
-    filters: { search?: string; subjectId?: string; batchId?: string; page?: number; limit?: number }
+    filters: {
+      search?: string;
+      subjectId?: string;
+      batchId?: string;
+      page?: number;
+      limit?: number;
+    },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
@@ -393,7 +474,11 @@ startxref
               { subjectId: targetSubject.id },
               { subjectId: null },
               { subject: { code: targetSubject.code } },
-              { subject: { name: { equals: targetSubject.name, mode: 'insensitive' } } },
+              {
+                subject: {
+                  name: { equals: targetSubject.name, mode: 'insensitive' },
+                },
+              },
             ],
           },
         ];
@@ -449,10 +534,14 @@ startxref
 
     const formattedMaterials = materials.map((m: any) => ({
       ...m,
-      mediaFile: m.mediaFile ? {
-        ...m.mediaFile,
-        fileSize: m.mediaFile.fileSize ? m.mediaFile.fileSize.toString() : '0',
-      } : null,
+      mediaFile: m.mediaFile
+        ? {
+            ...m.mediaFile,
+            fileSize: m.mediaFile.fileSize
+              ? m.mediaFile.fileSize.toString()
+              : '0',
+          }
+        : null,
     }));
 
     return {
@@ -482,10 +571,14 @@ startxref
 
     return {
       ...material,
-      mediaFile: material.mediaFile ? {
-        ...material.mediaFile,
-        fileSize: material.mediaFile.fileSize ? material.mediaFile.fileSize.toString() : '0',
-      } : null,
+      mediaFile: material.mediaFile
+        ? {
+            ...material.mediaFile,
+            fileSize: material.mediaFile.fileSize
+              ? material.mediaFile.fileSize.toString()
+              : '0',
+          }
+        : null,
     };
   }
 
@@ -512,12 +605,17 @@ startxref
   // VIDEO LECTURE CRUD OPERATIONS
   // ==========================================
 
-  async createVideoLecture(academyId: string, teacherUserId: string, dto: CreateVideoLectureDto) {
+  async createVideoLecture(
+    academyId: string,
+    teacherUserId: string,
+    dto: CreateVideoLectureDto,
+  ) {
     if (dto.subjectId) {
       const subject = await this.prisma.subject.findFirst({
         where: { id: dto.subjectId, academyId, deletedAt: null },
       });
-      if (!subject) throw new BadRequestException('Subject is invalid or deactivated.');
+      if (!subject)
+        throw new BadRequestException('Subject is invalid or deactivated.');
     }
 
     return this.prisma.$transaction(async (tx: any) => {
@@ -563,7 +661,12 @@ startxref
 
   async findAllVideos(
     academyId: string,
-    filters: { search?: string; batchId?: string; page?: number; limit?: number }
+    filters: {
+      search?: string;
+      batchId?: string;
+      page?: number;
+      limit?: number;
+    },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 10;

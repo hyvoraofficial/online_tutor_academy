@@ -16,12 +16,14 @@ export class EmailService {
   private provider: 'resend' | 'ses' | 'smtp';
 
   constructor(private readonly configService: ConfigService) {
-    this.provider = this.configService.get<'resend' | 'ses' | 'smtp'>('EMAIL_PROVIDER') || 'smtp';
+    this.provider =
+      this.configService.get<'resend' | 'ses' | 'smtp'>('EMAIL_PROVIDER') ||
+      'smtp';
   }
 
   async sendWelcomeEmail(to: string, data: WelcomeEmailData): Promise<void> {
     const subject = `Welcome to ${data.academyName} - Student Portal Credentials`;
-    
+
     const htmlBody = `
       <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; line-height: 1.6;">
         <h2 style="color: #4F46E5;">Welcome to ${data.academyName}!</h2>
@@ -60,20 +62,38 @@ export class EmailService {
     }
   }
 
-  private async sendViaResend(to: string, subject: string, html: string): Promise<void> {
-    this.logger.log(`[Resend Email Provider] Sending welcome email to ${to} (Subject: ${subject})`);
+  private async sendViaResend(
+    to: string,
+    subject: string,
+    html: string,
+  ): Promise<void> {
+    this.logger.log(
+      `[Resend Email Provider] Sending welcome email to ${to} (Subject: ${subject})`,
+    );
     // Simulated Resend SDK call:
     // await this.resendClient.emails.send({ from: 'no-reply@hyvora.com', to, subject, html })
   }
 
-  private async sendViaAwsSes(to: string, subject: string, html: string): Promise<void> {
-    this.logger.log(`[AWS SES Email Provider] Sending welcome email to ${to} (Subject: ${subject})`);
+  private async sendViaAwsSes(
+    to: string,
+    subject: string,
+    html: string,
+  ): Promise<void> {
+    this.logger.log(
+      `[AWS SES Email Provider] Sending welcome email to ${to} (Subject: ${subject})`,
+    );
     // Simulated AWS SES SDK call:
     // await this.sesClient.send(new SendEmailCommand({ ... }))
   }
 
-  private async sendViaSmtp(to: string, subject: string, html: string): Promise<void> {
-    this.logger.log(`[SMTP Email Provider] Sending welcome email to ${to} (Subject: ${subject})`);
+  private async sendViaSmtp(
+    to: string,
+    subject: string,
+    html: string,
+  ): Promise<void> {
+    this.logger.log(
+      `[SMTP Email Provider] Sending welcome email to ${to} (Subject: ${subject})`,
+    );
     // Simulated SMTP Nodemailer call:
     // await this.transporter.sendMail({ from: 'no-reply@hyvora.com', to, subject, html })
   }

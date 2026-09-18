@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsNumber, IsEnum, IsOptional } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsNumber,
+  IsEnum,
+  IsOptional,
+} from 'class-validator';
 
 export enum FeeFrequency {
   ONE_TIME = 'one_time',
@@ -8,21 +14,27 @@ export enum FeeFrequency {
   SEMI_ANNUAL = 'semi_annual',
   TERM = 'term',
   ANNUAL = 'annual',
-  YEARLY = 'yearly'
+  YEARLY = 'yearly',
 }
 
 export class CreateFeeStructureDto {
-  @ApiProperty({ example: 'Tuition Fee - Grade 10', description: 'Name of the fee structure item' })
+  @ApiProperty({
+    example: 'Tuition Fee - Grade 10',
+    description: 'Name of the fee structure item',
+  })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({ example: 'Yearly tuition charge mapped to Grade 10 secondary education', required: false })
+  @ApiProperty({
+    example: 'Yearly tuition charge mapped to Grade 10 secondary education',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   description?: string;
 
-  @ApiProperty({ example: 120000.00, description: 'Syllabus price amount' })
+  @ApiProperty({ example: 120000.0, description: 'Syllabus price amount' })
   @IsNumber()
   @IsNotEmpty()
   amount: number;

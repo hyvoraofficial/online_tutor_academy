@@ -1,8 +1,18 @@
-import { 
-  Controller, Post, Body, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Post,
+  Body,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiHeader,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -29,10 +39,16 @@ export class AuthController {
   @UseGuards(TenantGuard)
   @ApiOperation({ summary: 'Authenticate user credentials and fetch tokens' })
   async login(@Req() req: any, @Body() dto: LoginDto) {
-    const ip = req.ip || req.headers['x-forwarded-for'] || req.connection?.remoteAddress;
+    const ip =
+      req.ip || req.headers['x-forwarded-for'] || req.connection?.remoteAddress;
     const userAgent = req.headers['user-agent'];
-    
-    const data = await this.authService.authenticate(req.tenant.id, dto, ip, userAgent);
+
+    const data = await this.authService.authenticate(
+      req.tenant.id,
+      dto,
+      ip,
+      userAgent,
+    );
     return {
       success: true,
       data,
@@ -42,7 +58,9 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Rotate active JSON Web Access Token using Refresh Token' })
+  @ApiOperation({
+    summary: 'Rotate active JSON Web Access Token using Refresh Token',
+  })
   async refresh(@Body() dto: RefreshTokenDto) {
     const data = await this.authService.refresh(dto.refreshToken);
     return {
@@ -56,7 +74,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Revoke active refresh tokens and terminate session' })
+  @ApiOperation({
+    summary: 'Revoke active refresh tokens and terminate session',
+  })
   async logout(@Req() req: any) {
     await this.authService.logout(req.user.id);
     return {
@@ -68,9 +88,14 @@ export class AuthController {
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @UseGuards(TenantGuard)
-  @ApiOperation({ summary: 'Request account recovery password reset token link' })
+  @ApiOperation({
+    summary: 'Request account recovery password reset token link',
+  })
   async forgotPassword(@Req() req: any, @Body() dto: ForgotPasswordDto) {
-    const data = await this.authService.forgotPassword(req.tenant.id, dto.email);
+    const data = await this.authService.forgotPassword(
+      req.tenant.id,
+      dto.email,
+    );
     return {
       success: true,
       data,
@@ -81,7 +106,9 @@ export class AuthController {
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @UseGuards(TenantGuard)
-  @ApiOperation({ summary: 'Reset account password credentials using reset token' })
+  @ApiOperation({
+    summary: 'Reset account password credentials using reset token',
+  })
   async resetPassword(@Req() req: any, @Body() dto: ResetPasswordDto) {
     await this.authService.resetPassword(req.tenant.id, dto);
     return {

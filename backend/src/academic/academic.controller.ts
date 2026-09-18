@@ -1,8 +1,24 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AcademicService } from './academic.service';
 import { CreateCourseDto } from './dto/create-course.dto';
@@ -33,9 +49,21 @@ export class AcademicController {
   @Get('courses')
   @RequirePermissions('courses:read')
   @ApiOperation({ summary: 'List courses under active tenant' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search courses by name or code' })
-  @ApiQuery({ name: 'branchId', required: false, description: 'Filter courses by Branch UUID ID' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter courses by activation status' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search courses by name or code',
+  })
+  @ApiQuery({
+    name: 'branchId',
+    required: false,
+    description: 'Filter courses by Branch UUID ID',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter courses by activation status',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   async findAllCourses(
@@ -44,7 +72,7 @@ export class AcademicController {
     @Query('branchId') branchId?: string,
     @Query('status') status?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
@@ -97,9 +125,13 @@ export class AcademicController {
   async updateCourse(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: Partial<CreateCourseDto>
+    @Body() dto: Partial<CreateCourseDto>,
   ) {
-    const data = await this.academicService.updateCourse(req.tenant.id, id, dto);
+    const data = await this.academicService.updateCourse(
+      req.tenant.id,
+      id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -112,16 +144,22 @@ export class AcademicController {
   @ApiOperation({ summary: 'Delete or soft-delete a course profile' })
   @ApiParam({ name: 'id', description: 'Course UUID' })
   async removeCourse(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('id') id: string,
-    @Query('permanent') permanent?: string
+    @Query('permanent') permanent?: string,
   ) {
     const isPermanent = permanent === 'true' || permanent === '1';
-    const data = await this.academicService.removeCourse(req.tenant.id, id, isPermanent);
+    const data = await this.academicService.removeCourse(
+      req.tenant.id,
+      id,
+      isPermanent,
+    );
     return {
       success: true,
       data,
-      message: isPermanent ? 'Course deleted permanently from database.' : 'Course soft-deleted successfully.',
+      message: isPermanent
+        ? 'Course deleted permanently from database.'
+        : 'Course soft-deleted successfully.',
     };
   }
 
@@ -132,9 +170,16 @@ export class AcademicController {
   @Get('subjects')
   @RequirePermissions('courses:read')
   @ApiOperation({ summary: 'List subjects under active tenant' })
-  @ApiQuery({ name: 'courseId', required: false, description: 'Filter subjects by Course UUID' })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter subjects by Course UUID',
+  })
   async findAllSubjects(@Req() req: any, @Query('courseId') courseId?: string) {
-    const data = await this.academicService.findAllSubjects(req.tenant.id, courseId);
+    const data = await this.academicService.findAllSubjects(
+      req.tenant.id,
+      courseId,
+    );
     return {
       success: true,
       data,
@@ -145,12 +190,24 @@ export class AcademicController {
   @Post('subjects/assignments')
   @HttpCode(HttpStatus.CREATED)
   @RequirePermissions('teachers:update')
-  @ApiOperation({ summary: 'Assign a teacher to branch/course/subject/batch cohort' })
+  @ApiOperation({
+    summary: 'Assign a teacher to branch/course/subject/batch cohort',
+  })
   async assignTeacherSubject(
     @Req() req: any,
-    @Body() dto: { branchId: string; courseId: string; subjectId: string; batchId: string; teacherId: string }
+    @Body()
+    dto: {
+      branchId: string;
+      courseId: string;
+      subjectId: string;
+      batchId: string;
+      teacherId: string;
+    },
   ) {
-    const data = await this.academicService.assignTeacherSubject(req.tenant.id, dto);
+    const data = await this.academicService.assignTeacherSubject(
+      req.tenant.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -166,9 +223,12 @@ export class AcademicController {
   async getTeacherAssignments(
     @Req() req: any,
     @Query('teacherId') teacherId?: string,
-    @Query('subjectId') subjectId?: string
+    @Query('subjectId') subjectId?: string,
   ) {
-    const data = await this.academicService.getTeacherAssignments(req.tenant.id, { teacherId, subjectId });
+    const data = await this.academicService.getTeacherAssignments(
+      req.tenant.id,
+      { teacherId, subjectId },
+    );
     return {
       success: true,
       data,
@@ -181,7 +241,10 @@ export class AcademicController {
   @ApiOperation({ summary: 'Remove a teacher subject assignment' })
   @ApiParam({ name: 'id' })
   async removeTeacherAssignment(@Req() req: any, @Param('id') id: string) {
-    const data = await this.academicService.removeTeacherAssignment(req.tenant.id, id);
+    const data = await this.academicService.removeTeacherAssignment(
+      req.tenant.id,
+      id,
+    );
     return {
       success: true,
       data,
@@ -219,8 +282,16 @@ export class AcademicController {
   @RequirePermissions('courses:update')
   @ApiOperation({ summary: 'Update parameters of an existing subject' })
   @ApiParam({ name: 'id', description: 'Subject UUID' })
-  async updateSubject(@Req() req: any, @Param('id') id: string, @Body() dto: Partial<CreateSubjectDto> & { status?: string }) {
-    const data = await this.academicService.updateSubject(req.tenant.id, id, dto);
+  async updateSubject(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: Partial<CreateSubjectDto> & { status?: string },
+  ) {
+    const data = await this.academicService.updateSubject(
+      req.tenant.id,
+      id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -233,20 +304,24 @@ export class AcademicController {
   @ApiOperation({ summary: 'Delete or soft-delete a subject' })
   @ApiParam({ name: 'id', description: 'Subject UUID' })
   async removeSubject(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('id') id: string,
-    @Query('permanent') permanent?: string
+    @Query('permanent') permanent?: string,
   ) {
     const isPermanent = permanent === 'true' || permanent === '1';
-    const data = await this.academicService.removeSubject(req.tenant.id, id, isPermanent);
+    const data = await this.academicService.removeSubject(
+      req.tenant.id,
+      id,
+      isPermanent,
+    );
     return {
       success: true,
       data,
-      message: isPermanent ? 'Subject deleted permanently from database.' : 'Subject soft-deleted successfully.',
+      message: isPermanent
+        ? 'Subject deleted permanently from database.'
+        : 'Subject soft-deleted successfully.',
     };
   }
-
-
 
   // ==========================================
   // BATCH ENDPOINTS
@@ -255,10 +330,26 @@ export class AcademicController {
   @Get('batches')
   @RequirePermissions('batches:read')
   @ApiOperation({ summary: 'List batches with filters' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search batches by name or code' })
-  @ApiQuery({ name: 'branchId', required: false, description: 'Filter batches by Branch UUID' })
-  @ApiQuery({ name: 'courseId', required: false, description: 'Filter batches by Course UUID' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter batches by activation status' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search batches by name or code',
+  })
+  @ApiQuery({
+    name: 'branchId',
+    required: false,
+    description: 'Filter batches by Branch UUID',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter batches by Course UUID',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter batches by activation status',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   async findAllBatches(
@@ -268,7 +359,7 @@ export class AcademicController {
     @Query('courseId') courseId?: string,
     @Query('status') status?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
@@ -290,7 +381,9 @@ export class AcademicController {
 
   @Get('batches/:id')
   @RequirePermissions('batches:read')
-  @ApiOperation({ summary: 'Get details of specific batch with student roster and schedules' })
+  @ApiOperation({
+    summary: 'Get details of specific batch with student roster and schedules',
+  })
   @ApiParam({ name: 'id', description: 'Batch UUID' })
   async findOneBatch(@Req() req: any, @Param('id') id: string) {
     const data = await this.academicService.findOneBatch(req.tenant.id, id);
@@ -321,7 +414,7 @@ export class AcademicController {
   async updateBatch(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: Partial<CreateBatchDto>
+    @Body() dto: Partial<CreateBatchDto>,
   ) {
     const data = await this.academicService.updateBatch(req.tenant.id, id, dto);
     return {
@@ -351,12 +444,20 @@ export class AcademicController {
   @Get('schedules')
   @RequirePermissions('batches:read')
   @ApiOperation({ summary: 'List weekly class timetable schedules' })
-  @ApiQuery({ name: 'batchId', required: false, description: 'Filter schedules by Batch UUID' })
-  @ApiQuery({ name: 'teacherId', required: false, description: 'Filter schedules by Teacher UUID' })
+  @ApiQuery({
+    name: 'batchId',
+    required: false,
+    description: 'Filter schedules by Batch UUID',
+  })
+  @ApiQuery({
+    name: 'teacherId',
+    required: false,
+    description: 'Filter schedules by Teacher UUID',
+  })
   async findSchedules(
     @Req() req: any,
     @Query('batchId') batchId?: string,
-    @Query('teacherId') teacherId?: string
+    @Query('teacherId') teacherId?: string,
   ) {
     const data = await this.academicService.findSchedules(req.tenant.id, {
       batchId,

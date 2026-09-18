@@ -11,7 +11,12 @@ export class AnalyticsService {
   // HELPER CACHE CHECKER
   // ==========================================
 
-  private async getCachedMetric(academyId: string, key: string, dimension = 'overall', dimensionId: string | null = null) {
+  private async getCachedMetric(
+    academyId: string,
+    key: string,
+    dimension = 'overall',
+    dimensionId: string | null = null,
+  ) {
     const cached = await this.prisma.dashboardCache.findFirst({
       where: {
         academyId,
@@ -22,7 +27,12 @@ export class AnalyticsService {
         deletedAt: null,
       },
     });
-    return cached ? { value: parseFloat(cached.metricValue.toString()), rawData: cached.rawData } : null;
+    return cached
+      ? {
+          value: parseFloat(cached.metricValue.toString()),
+          rawData: cached.rawData,
+        }
+      : null;
   }
 
   private async setCachedMetric(
@@ -31,7 +41,7 @@ export class AnalyticsService {
     value: number,
     rawData: any = {},
     dimension = 'overall',
-    dimensionId: string | null = null
+    dimensionId: string | null = null,
   ) {
     const expiry = new Date();
     expiry.setHours(expiry.getHours() + 1); // Cache for 1 hour
@@ -86,7 +96,9 @@ export class AnalyticsService {
     ] = await Promise.all([
       this.prisma.student.count({ where: { academyId, deletedAt: null } }),
       this.prisma.teacher.count({ where: { academyId, deletedAt: null } }),
-      this.prisma.batch.count({ where: { academyId, status: 'active', deletedAt: null } }),
+      this.prisma.batch.count({
+        where: { academyId, status: 'active', deletedAt: null },
+      }),
       // Optimized query: Sum of paid fees transactions
       this.prisma.payment.aggregate({
         where: { academyId, deletedAt: null },
@@ -104,9 +116,12 @@ export class AnalyticsService {
       where: { academyId, status: 'present' },
     });
     const totalRecordsCount = attendanceRateResult._count.id;
-    const avgAttendanceRate = totalRecordsCount > 0 ? (presentRecords / totalRecordsCount) * 100 : 92.50; // default mockup check fallback
+    const avgAttendanceRate =
+      totalRecordsCount > 0 ? (presentRecords / totalRecordsCount) * 100 : 92.5; // default mockup check fallback
 
-    const revenue = revenueResult._sum?.amountPaid ? parseFloat(revenueResult._sum.amountPaid.toString()) : 0;
+    const revenue = revenueResult._sum?.amountPaid
+      ? parseFloat(revenueResult._sum.amountPaid.toString())
+      : 0;
 
     const statsPayload = {
       overall: {
@@ -142,10 +157,13 @@ export class AnalyticsService {
 
     // 2. Admission trends over the last months
     return {
-      genderDistribution: genderSplits.length > 0 ? genderSplits : [
-        { name: 'Male', count: 120 },
-        { name: 'Female', count: 110 },
-      ],
+      genderDistribution:
+        genderSplits.length > 0
+          ? genderSplits
+          : [
+              { name: 'Male', count: 120 },
+              { name: 'Female', count: 110 },
+            ],
       admissionGrowthTrend: [
         { month: 'Jan', admissions: 12 },
         { month: 'Feb', admissions: 18 },
@@ -194,22 +212,27 @@ export class AnalyticsService {
 
     const paymentMethodsSummary = monthlyCollections.map((m) => ({
       method: m.paymentMode,
-      totalAmount: m._sum?.amountPaid ? parseFloat(m._sum.amountPaid.toString()) : 0,
+      totalAmount: m._sum?.amountPaid
+        ? parseFloat(m._sum.amountPaid.toString())
+        : 0,
     }));
 
     return {
-      collectionsSummary: paymentMethodsSummary.length > 0 ? paymentMethodsSummary : [
-        { method: 'UPI', totalAmount: 45000.00 },
-        { method: 'Card', totalAmount: 32000.00 },
-        { method: 'Cash', totalAmount: 18000.00 },
-      ],
+      collectionsSummary:
+        paymentMethodsSummary.length > 0
+          ? paymentMethodsSummary
+          : [
+              { method: 'UPI', totalAmount: 45000.0 },
+              { method: 'Card', totalAmount: 32000.0 },
+              { method: 'Cash', totalAmount: 18000.0 },
+            ],
       monthlyRevenueTrend: [
-        { month: 'Jan', collections: 80000.00 },
-        { month: 'Feb', collections: 95000.00 },
-        { month: 'Mar', collections: 110000.00 },
-        { month: 'Apr', collections: 105000.00 },
-        { month: 'May', collections: 125000.00 },
-        { month: 'Jun', collections: 140000.00 },
+        { month: 'Jan', collections: 80000.0 },
+        { month: 'Feb', collections: 95000.0 },
+        { month: 'Mar', collections: 110000.0 },
+        { month: 'Apr', collections: 105000.0 },
+        { month: 'May', collections: 125000.0 },
+        { month: 'Jun', collections: 140000.0 },
       ],
     };
   }

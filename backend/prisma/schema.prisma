@@ -55,6 +55,17 @@ model Academy {
   mediaFiles               MediaFile[]
   branches                 Branch[]
   teacherSubjects          TeacherSubject[]
+  liveClasses              LiveClass[]
+  liveClassAttendances     LiveClassAttendance[]
+  recordedClasses          RecordedClass[]
+  recordedClassProgress    RecordedClassProgress[]
+  recordedClassResources   RecordedClassResource[]
+  questionBankQuestions    QuestionBankQuestion[]
+  liveExams                LiveExam[]
+  liveExamBatches          LiveExamBatch[]
+  liveExamQuestions        LiveExamQuestion[]
+  liveExamAttempts         LiveExamAttempt[]
+  liveExamAnswers          LiveExamAnswer[]
 
   @@map("academies")
 }
@@ -231,6 +242,9 @@ model Student {
   feeAllocations        FeeAllocation[]
   assignmentSubmissions AssignmentSubmission[]
   examResults           ExamResult[]
+  liveClassAttendances  LiveClassAttendance[]
+  recordedClassProgress RecordedClassProgress[]
+  liveExamAttempts      LiveExamAttempt[]
 
   @@unique([academyId, admissionNumber], name: "uq_students_academy_admission_number")
   @@map("students")
@@ -262,6 +276,9 @@ model Batch {
   assignments          Assignment[]
   examPapers           ExamPaper[]
   teacherSubjects      TeacherSubject[]
+  liveClasses          LiveClass[]
+  recordedClasses      RecordedClass[]
+  liveExamBatches      LiveExamBatch[]
 
   @@unique([branchId, code], name: "uq_batches_branch_code")
   @@map("batches")
@@ -338,6 +355,10 @@ model Teacher {
   videoLectures     VideoLecture[]
   assignments       Assignment[]
   teacherSubjects   TeacherSubject[]
+  liveClasses       LiveClass[]
+  recordedClasses   RecordedClass[]
+  questionBankQuestions QuestionBankQuestion[]
+  liveExams         LiveExam[]
 
   @@unique([academyId, employeeNumber], name: "uq_teachers_academy_employee_number")
   @@map("teachers")
@@ -384,6 +405,10 @@ model Course {
   admissionEnquiries AdmissionEnquiry[]
   batches            Batch[]
   teacherSubjects    TeacherSubject[]
+  liveClasses        LiveClass[]
+  recordedClasses    RecordedClass[]
+  questionBankQuestions QuestionBankQuestion[]
+  liveExams          LiveExam[]
 
   @@unique([branchId, code], name: "uq_courses_branch_code")
   @@unique([branchId, name], name: "uq_courses_branch_name")
@@ -412,6 +437,10 @@ model Subject {
   examPapers     ExamPaper[]
   attendance      Attendance[]
   teacherSubjects TeacherSubject[]
+  liveClasses     LiveClass[]
+  recordedClasses RecordedClass[]
+  questionBankQuestions QuestionBankQuestion[]
+  liveExams       LiveExam[]
 
   @@unique([courseId, code], name: "uq_subjects_course_code")
   @@unique([courseId, name], name: "uq_subjects_course_name")
@@ -978,6 +1007,9 @@ model MediaFile {
   studentAadhaars  Student[] @relation("aadhaar")
   studentMarksCards Student[] @relation("previousMarksCard")
   studyMaterials   StudyMaterial[]
+  recordedClassVideos RecordedClass[] @relation("recordedClassVideo")
+  recordedClassThumbnails RecordedClass[] @relation("recordedClassThumbnail")
+  recordedClassResources RecordedClassResource[] @relation("recordedClassResourceFile")
 
   @@map("media_files")
 }
@@ -1017,4 +1049,309 @@ model TeacherSubject {
 
   @@unique([batchId, subjectId, teacherId], name: "uq_teacher_subject_batch")
   @@map("teacher_subjects")
+}
+
+model LiveClass {
+  id                 String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId          String                @map("academy_id") @db.Uuid
+  courseId           String                @map("course_id") @db.Uuid
+  batchId            String                @map("batch_id") @db.Uuid
+  subjectId          String                @map("subject_id") @db.Uuid
+  teacherId          String                @map("teacher_id") @db.Uuid
+  title              String                @db.VarChar(255)
+  description        String?               @db.Text
+  scheduledStartTime DateTime              @map("scheduled_start_time") @db.Timestamptz
+  scheduledEndTime   DateTime?             @map("scheduled_end_time") @db.Timestamptz
+  actualStartTime    DateTime?             @map("actual_start_time") @db.Timestamptz
+  actualEndTime      DateTime?             @map("actual_end_time") @db.Timestamptz
+  status             String                @default("scheduled") @db.VarChar(50)
+  meetingProvider    String                @default("in_app") @map("meeting_provider") @db.VarChar(50)
+  meetingRoomId      String?               @map("meeting_room_id") @db.VarChar(255)
+  meetingPassword    String?               @map("meeting_password") @db.VarChar(100)
+  joinUrl            String?               @map("join_url") @db.VarChar(1024)
+  hostUrl            String?               @map("host_url") @db.VarChar(1024)
+  recordingUrl       String?               @map("recording_url") @db.VarChar(1024)
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime              @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?             @map("deleted_at") @db.Timestamptz
+
+  academy            Academy               @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  course             Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  batch              Batch                 @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  subject            Subject               @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher            Teacher               @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  attendances        LiveClassAttendance[]
+  recordedClasses    RecordedClass[]
+
+  @@map("live_classes")
+}
+
+model LiveClassAttendance {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId       String    @map("academy_id") @db.Uuid
+  liveClassId     String    @map("live_class_id") @db.Uuid
+  studentId       String    @map("student_id") @db.Uuid
+  joinedAt        DateTime  @default(now()) @map("joined_at") @db.Timestamptz
+  leftAt          DateTime? @map("left_at") @db.Timestamptz
+  durationSeconds Int       @default(0) @map("duration_seconds")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  academy         Academy   @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  liveClass       LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([liveClassId, studentId], name: "uq_live_class_attendance_student")
+  @@map("live_class_attendances")
+}
+
+model RecordedClass {
+  id              String                  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId       String                  @map("academy_id") @db.Uuid
+  courseId        String                  @map("course_id") @db.Uuid
+  batchId         String                  @map("batch_id") @db.Uuid
+  subjectId       String                  @map("subject_id") @db.Uuid
+  teacherId       String                  @map("teacher_id") @db.Uuid
+  liveClassId     String?                 @map("live_class_id") @db.Uuid
+  title           String                  @db.VarChar(255)
+  description     String?                 @db.Text
+  chapter         String?                 @db.VarChar(255)
+  topic           String?                 @db.VarChar(255)
+  videoSource     String                  @default("upload") @map("video_source") @db.VarChar(50)
+  videoUrl        String?                 @map("video_url") @db.VarChar(1024)
+  storagePath     String?                 @map("storage_path") @db.VarChar(512)
+  mediaFileId     String?                 @map("media_file_id") @db.Uuid
+  thumbnailUrl    String?                 @map("thumbnail_url") @db.VarChar(1024)
+  thumbnailId     String?                 @map("thumbnail_id") @db.Uuid
+  durationSeconds Int                     @default(0) @map("duration_seconds")
+  status          String                  @default("draft") @db.VarChar(50)
+  publishedAt     DateTime?               @map("published_at") @db.Timestamptz
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime                @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?               @map("deleted_at") @db.Timestamptz
+
+  academy         Academy                 @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  course          Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  batch           Batch                   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  subject         Subject                 @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher         Teacher                 @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  liveClass       LiveClass?              @relation(fields: [liveClassId], references: [id], onDelete: SetNull)
+  mediaFile       MediaFile?              @relation("recordedClassVideo", fields: [mediaFileId], references: [id], onDelete: SetNull)
+  thumbnail       MediaFile?              @relation("recordedClassThumbnail", fields: [thumbnailId], references: [id], onDelete: SetNull)
+  resources       RecordedClassResource[]
+  progress        RecordedClassProgress[]
+
+  @@map("recorded_classes")
+}
+
+model RecordedClassResource {
+  id              String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId       String        @map("academy_id") @db.Uuid
+  recordedClassId String        @map("recorded_class_id") @db.Uuid
+  title           String        @db.VarChar(255)
+  resourceType    String        @default("pdf") @map("resource_type") @db.VarChar(50)
+  url             String?       @db.VarChar(1024)
+  mediaFileId     String?       @map("media_file_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz
+
+  academy         Academy       @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  recordedClass   RecordedClass @relation(fields: [recordedClassId], references: [id], onDelete: Cascade)
+  mediaFile       MediaFile?    @relation("recordedClassResourceFile", fields: [mediaFileId], references: [id], onDelete: SetNull)
+
+  @@map("recorded_class_resources")
+}
+
+model RecordedClassProgress {
+  id                  String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId           String        @map("academy_id") @db.Uuid
+  recordedClassId     String        @map("recorded_class_id") @db.Uuid
+  studentId           String        @map("student_id") @db.Uuid
+  lastPositionSeconds Int           @default(0) @map("last_position_seconds")
+  watchedSeconds      Int           @default(0) @map("watched_seconds")
+  progressPercentage  Decimal       @default(0.00) @map("progress_percentage") @db.Decimal(5, 2)
+  completed           Boolean       @default(false)
+  completedAt         DateTime?     @map("completed_at") @db.Timestamptz
+  lastWatchedAt       DateTime      @default(now()) @map("last_watched_at") @db.Timestamptz
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt           DateTime?     @map("deleted_at") @db.Timestamptz
+
+  academy             Academy       @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  recordedClass       RecordedClass @relation(fields: [recordedClassId], references: [id], onDelete: Cascade)
+  student             Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([recordedClassId, studentId], name: "uq_recorded_class_student_progress")
+  @@map("recorded_class_progress")
+}
+
+model QuestionBankQuestion {
+  id            String              @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId     String              @map("academy_id") @db.Uuid
+  courseId      String              @map("course_id") @db.Uuid
+  subjectId     String              @map("subject_id") @db.Uuid
+  teacherId     String?             @map("teacher_id") @db.Uuid
+  questionText  String              @map("question_text") @db.Text
+  questionType  String              @default("SINGLE_CHOICE") @map("question_type") @db.VarChar(50)
+  marks         Decimal             @default(1.00) @db.Decimal(6, 2)
+  negativeMarks Decimal             @default(0.00) @map("negative_marks") @db.Decimal(6, 2)
+  explanation   String?             @db.Text
+  difficulty    String              @default("MEDIUM") @db.VarChar(50)
+  options       Json                @default("[]")
+  correctAnswer Json                @default("{}") @map("correct_answer")
+  metadata      Json                @default("{}")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime?           @map("deleted_at") @db.Timestamptz
+
+  academy       Academy             @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  course        Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject       Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher       Teacher?            @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  examQuestions LiveExamQuestion[]
+  answers       LiveExamAnswer[]
+
+  @@index([academyId, courseId, subjectId])
+  @@map("question_bank_questions")
+}
+
+model LiveExam {
+  id                         String             @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId                  String             @map("academy_id") @db.Uuid
+  title                      String             @db.VarChar(255)
+  description                String?            @db.Text
+  courseId                   String             @map("course_id") @db.Uuid
+  subjectId                  String             @map("subject_id") @db.Uuid
+  teacherId                  String?            @map("teacher_id") @db.Uuid
+  durationMinutes            Int                @default(60) @map("duration_minutes")
+  totalMarks                 Decimal            @default(0.00) @map("total_marks") @db.Decimal(6, 2)
+  passingMarks               Decimal            @default(0.00) @map("passing_marks") @db.Decimal(6, 2)
+  negativeMarkingEnabled     Boolean            @default(false) @map("negative_marking_enabled")
+  defaultNegativeMarks       Decimal            @default(0.00) @map("default_negative_marks") @db.Decimal(6, 2)
+  startAt                    DateTime           @map("start_at") @db.Timestamptz
+  endAt                      DateTime           @map("end_at") @db.Timestamptz
+  status                     String             @default("DRAFT") @db.VarChar(50)
+  shuffleQuestions           Boolean            @default(false) @map("shuffle_questions")
+  shuffleOptions             Boolean            @default(false) @map("shuffle_options")
+  allowQuestionReview        Boolean            @default(true) @map("allow_question_review")
+  maxAttempts                Int                @default(1) @map("max_attempts")
+  showResultAfterSubmit      Boolean            @default(true) @map("show_result_after_submit")
+  showCorrectAnswersAfterExam Boolean           @default(true) @map("show_correct_answers_after_exam")
+  publishedAt                DateTime?          @map("published_at") @db.Timestamptz
+  createdAt                  DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                  DateTime           @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt                  DateTime?          @map("deleted_at") @db.Timestamptz
+
+  academy                    Academy            @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  course                     Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject                    Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher                    Teacher?           @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  batches                    LiveExamBatch[]
+  questions                  LiveExamQuestion[]
+  attempts                   LiveExamAttempt[]
+
+  @@index([academyId, status])
+  @@index([academyId, startAt, endAt])
+  @@map("live_exams")
+}
+
+model LiveExamBatch {
+  id         String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId  String    @map("academy_id") @db.Uuid
+  liveExamId String    @map("live_exam_id") @db.Uuid
+  batchId    String    @map("batch_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz
+
+  academy    Academy   @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  liveExam   LiveExam  @relation(fields: [liveExamId], references: [id], onDelete: Cascade)
+  batch      Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([liveExamId, batchId], name: "uq_live_exam_batch")
+  @@index([academyId, batchId])
+  @@map("live_exam_batches")
+}
+
+model LiveExamQuestion {
+  id                    String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId             String               @map("academy_id") @db.Uuid
+  liveExamId            String               @map("live_exam_id") @db.Uuid
+  questionId            String               @map("question_id") @db.Uuid
+  questionOrder         Int                  @default(1) @map("question_order")
+  marksOverride         Decimal?             @map("marks_override") @db.Decimal(6, 2)
+  negativeMarksOverride Decimal?             @map("negative_marks_override") @db.Decimal(6, 2)
+  section               String?              @db.VarChar(100)
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt             DateTime?            @map("deleted_at") @db.Timestamptz
+
+  academy               Academy              @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  liveExam              LiveExam             @relation(fields: [liveExamId], references: [id], onDelete: Cascade)
+  question              QuestionBankQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([liveExamId, questionId], name: "uq_live_exam_question")
+  @@index([academyId, liveExamId])
+  @@map("live_exam_questions")
+}
+
+model LiveExamAttempt {
+  id              String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId       String           @map("academy_id") @db.Uuid
+  liveExamId      String           @map("live_exam_id") @db.Uuid
+  studentId       String           @map("student_id") @db.Uuid
+  attemptNumber   Int              @default(1) @map("attempt_number")
+  startedAt       DateTime         @default(now()) @map("started_at") @db.Timestamptz
+  expiresAt       DateTime         @map("expires_at") @db.Timestamptz
+  submittedAt     DateTime?        @map("submitted_at") @db.Timestamptz
+  status          String           @default("IN_PROGRESS") @db.VarChar(50)
+  score           Decimal?         @db.Decimal(6, 2)
+  totalMarks      Decimal          @default(0.00) @map("total_marks") @db.Decimal(6, 2)
+  correctCount    Int              @default(0) @map("correct_count")
+  incorrectCount  Int              @default(0) @map("incorrect_count")
+  unansweredCount Int              @default(0) @map("unanswered_count")
+  tabSwitchCount  Int              @default(0) @map("tab_switch_count")
+  questionOrder   Json             @default("[]") @map("question_order")
+  optionOrder     Json             @default("{}") @map("option_order")
+  questionSnapshots Json           @default("[]") @map("question_snapshots")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime         @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz
+
+  academy         Academy          @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  liveExam        LiveExam         @relation(fields: [liveExamId], references: [id], onDelete: Cascade)
+  student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers         LiveExamAnswer[]
+
+  @@index([academyId, liveExamId, studentId])
+  @@index([academyId, status])
+  @@index([liveExamId, status])
+  @@index([studentId, status])
+  @@index([expiresAt, status])
+  @@map("live_exam_attempts")
+}
+
+model LiveExamAnswer {
+  id                 String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  academyId          String               @map("academy_id") @db.Uuid
+  attemptId          String               @map("attempt_id") @db.Uuid
+  questionId         String               @map("question_id") @db.Uuid
+  selectedOptionIds  Json                 @default("[]") @map("selected_option_ids")
+  numericalAnswer    Decimal?             @map("numerical_answer") @db.Decimal(12, 4)
+  textAnswer         String?              @map("text_answer") @db.Text
+  markedForReview    Boolean              @default(false) @map("marked_for_review")
+  isCorrect          Boolean?             @map("is_correct")
+  marksAwarded       Decimal?             @map("marks_awarded") @db.Decimal(6, 2)
+  answeredAt         DateTime             @default(now()) @map("answered_at") @db.Timestamptz
+  updatedAt          DateTime             @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?            @map("deleted_at") @db.Timestamptz
+
+  academy            Academy              @relation(fields: [academyId], references: [id], onDelete: Cascade)
+  attempt            LiveExamAttempt      @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question           QuestionBankQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId], name: "uq_live_exam_attempt_answer")
+  @@index([academyId, attemptId])
+  @@index([attemptId, questionId])
+  @@map("live_exam_answers")
 }

@@ -1,8 +1,25 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -28,14 +45,18 @@ export class UserController {
   @Get()
   @RequirePermissions('users:read')
   @ApiOperation({ summary: 'List all users under active tenant' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search users by name or email' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search users by name or email',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   async findAll(
     @Req() req: any,
     @Query('search') search?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
@@ -55,7 +76,9 @@ export class UserController {
 
   @Get(':id')
   @RequirePermissions('users:read')
-  @ApiOperation({ summary: 'Retrieve specific user profile and role memberships' })
+  @ApiOperation({
+    summary: 'Retrieve specific user profile and role memberships',
+  })
   @ApiParam({ name: 'id', description: 'User UUID' })
   async findOne(@Req() req: any, @Param('id') id: string) {
     const data = await this.userService.findOne(req.tenant.id, id);
@@ -86,7 +109,7 @@ export class UserController {
   async update(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: UpdateUserDto
+    @Body() dto: UpdateUserDto,
   ) {
     const data = await this.userService.update(req.tenant.id, id, dto);
     return {
@@ -116,9 +139,13 @@ export class UserController {
   async assignRoles(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: AssignRoleDto
+    @Body() dto: AssignRoleDto,
   ) {
-    const data = await this.userService.assignRoles(req.tenant.id, id, dto.roleCodes);
+    const data = await this.userService.assignRoles(
+      req.tenant.id,
+      id,
+      dto.roleCodes,
+    );
     return {
       success: true,
       data,

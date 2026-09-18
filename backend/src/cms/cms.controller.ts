@@ -1,8 +1,22 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { CmsService } from './cms.service';
 import { CreatePageDto } from './dto/create-page.dto';
@@ -44,17 +58,26 @@ export class CmsController {
   @Post('admissions')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register an online student admission application' })
-  async submitAdmissionEnquiry(@Req() req: any, @Body() dto: SubmitAdmissionEnquiryDto) {
-    const data = await this.cmsService.submitAdmissionEnquiry(req.tenant.id, dto);
+  async submitAdmissionEnquiry(
+    @Req() req: any,
+    @Body() dto: SubmitAdmissionEnquiryDto,
+  ) {
+    const data = await this.cmsService.submitAdmissionEnquiry(
+      req.tenant.id,
+      dto,
+    );
     return {
       success: true,
       data,
-      message: 'Admission query recorded. Our admissions officer will review details.',
+      message:
+        'Admission query recorded. Our admissions officer will review details.',
     };
   }
 
   @Get('pages/:slug')
-  @ApiOperation({ summary: 'Fetch published page layout content by route slug path' })
+  @ApiOperation({
+    summary: 'Fetch published page layout content by route slug path',
+  })
   @ApiParam({ name: 'slug', description: 'URL route slug path' })
   async findOnePage(@Req() req: any, @Param('slug') slug: string) {
     const data = await this.cmsService.findOnePage(req.tenant.id, slug);
@@ -85,7 +108,9 @@ export class CmsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermissions('settings:update')
-  @ApiOperation({ summary: 'Publish a new website CMS page layout (Admin only)' })
+  @ApiOperation({
+    summary: 'Publish a new website CMS page layout (Admin only)',
+  })
   async createPage(@Req() req: any, @Body() dto: CreatePageDto) {
     const data = await this.prismaCreatePage(req, dto);
     return {
@@ -161,14 +186,21 @@ export class CmsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermissions('settings:update')
-  @ApiOperation({ summary: 'Mark contact message status resolved with follow up notes' })
+  @ApiOperation({
+    summary: 'Mark contact message status resolved with follow up notes',
+  })
   @ApiParam({ name: 'id', description: 'Contact query UUID' })
   async resolveContact(
     @Req() req: any,
     @Param('id') id: string,
-    @Body('notes') notes: string
+    @Body('notes') notes: string,
   ) {
-    const data = await this.cmsService.resolveContact(req.tenant.id, req.user.id, id, notes);
+    const data = await this.cmsService.resolveContact(
+      req.tenant.id,
+      req.user.id,
+      id,
+      notes,
+    );
     return {
       success: true,
       data,

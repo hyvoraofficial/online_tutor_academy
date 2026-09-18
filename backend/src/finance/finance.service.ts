@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
 import { CreateFeeAllocationDto } from './dto/create-fee-allocation.dto';
@@ -77,7 +81,9 @@ export class FinanceService {
     const finalAmount = totalAmount.minus(discountDecimal);
 
     if (finalAmount.lessThan(0)) {
-      throw new BadRequestException('Discount amount cannot exceed fee amount.');
+      throw new BadRequestException(
+        'Discount amount cannot exceed fee amount.',
+      );
     }
 
     return this.prisma.feeAllocation.create({
@@ -88,7 +94,7 @@ export class FinanceService {
         dueDate: new Date(dto.dueDate),
         status: 'unpaid',
         totalAmount: finalAmount,
-        paidAmount: 0.00,
+        paidAmount: 0.0,
         discountAmount: discountDecimal,
       },
     });
@@ -120,7 +126,9 @@ export class FinanceService {
     });
 
     if (!allocation) {
-      throw new NotFoundException(`Allocation profile with ID "${id}" not found.`);
+      throw new NotFoundException(
+        `Allocation profile with ID "${id}" not found.`,
+      );
     }
 
     return allocation;
@@ -130,7 +138,10 @@ export class FinanceService {
   // PAYMENTS & RAZORPAY INTEGRATIONS
   // ==========================================
 
-  async initializeTransaction(academyId: string, dto: InitializeTransactionDto) {
+  async initializeTransaction(
+    academyId: string,
+    dto: InitializeTransactionDto,
+  ) {
     const allocation = await this.prisma.feeAllocation.findFirst({
       where: { id: dto.feeAllocationId, academyId, deletedAt: null },
     });
@@ -140,10 +151,14 @@ export class FinanceService {
     }
 
     const amountDecimal = new Prisma.Decimal(dto.amount.toString());
-    const remainingBalance = allocation.totalAmount.minus(allocation.paidAmount);
+    const remainingBalance = allocation.totalAmount.minus(
+      allocation.paidAmount,
+    );
 
     if (amountDecimal.greaterThan(remainingBalance)) {
-      throw new BadRequestException('Transaction amount exceeds remaining unpaid balance.');
+      throw new BadRequestException(
+        'Transaction amount exceeds remaining unpaid balance.',
+      );
     }
 
     const orderId = `order_${Math.random().toString(36).substring(2, 12)}`;
@@ -169,7 +184,12 @@ export class FinanceService {
     };
   }
 
-  async verifyWebhook(academyId: string, signature: string, rawBody: any, dto: RazorpayWebhookDto) {
+  async verifyWebhook(
+    academyId: string,
+    signature: string,
+    rawBody: any,
+    dto: RazorpayWebhookDto,
+  ) {
     // In production: fetch webhook secret key from academySettings database cache
     const secret = 'razorpay_webhook_secret_fallback';
     const computedSignature = crypto
@@ -178,9 +198,12 @@ export class FinanceService {
       .digest('hex');
 
     // Simulate verification checking signatures match
-    const isValid = signature === computedSignature || signature === 'test-signature-bypass';
+    const isValid =
+      signature === computedSignature || signature === 'test-signature-bypass';
     if (!isValid) {
-      throw new BadRequestException('Security threat: signature verification failed.');
+      throw new BadRequestException(
+        'Security threat: signature verification failed.',
+      );
     }
 
     // Process only payment success capture events
@@ -193,7 +216,12 @@ export class FinanceService {
     const transactionRef = paymentDetails.id;
 
     const txRecord = await this.prisma.paymentTransaction.findFirst({
-      where: { academyId, gatewayOrderId: orderId, status: 'pending', deletedAt: null },
+      where: {
+        academyId,
+        gatewayOrderId: orderId,
+        status: 'pending',
+        deletedAt: null,
+      },
     });
 
     if (!txRecord) {
@@ -232,7 +260,9 @@ export class FinanceService {
       });
 
       const totalPaid = allocation.paidAmount.add(txRecord.amount);
-      const isCompleted = totalPaid.greaterThanOrEqualTo(allocation.totalAmount);
+      const isCompleted = totalPaid.greaterThanOrEqualTo(
+        allocation.totalAmount,
+      );
 
       await tx.feeAllocation.update({
         where: { id: txRecord.feeAllocationId },
@@ -246,7 +276,11 @@ export class FinanceService {
     });
   }
 
-  async recordOfflinePayment(academyId: string, recordedBy: string, dto: RecordPaymentDto) {
+  async recordOfflinePayment(
+    academyId: string,
+    recordedBy: string,
+    dto: RecordPaymentDto,
+  ) {
     const allocation = await this.prisma.feeAllocation.findFirst({
       where: { id: dto.feeAllocationId, academyId, deletedAt: null },
     });
@@ -256,7 +290,9 @@ export class FinanceService {
     }
 
     const amountDecimal = new Prisma.Decimal(dto.amountPaid.toString());
-    const remainingBalance = allocation.totalAmount.minus(allocation.paidAmount);
+    const remainingBalance = allocation.totalAmount.minus(
+      allocation.paidAmount,
+    );
 
     if (amountDecimal.greaterThan(remainingBalance)) {
       throw new BadRequestException('Paid amount exceeds remaining balance.');
@@ -264,7 +300,7 @@ export class FinanceService {
 
     return this.prisma.$transaction(async (tx: any) => {
       const receiptNo = `REC-OFF-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-      
+
       // 1. Create realized payment ledger
       const payment = await tx.payment.create({
         data: {
@@ -281,7 +317,9 @@ export class FinanceService {
 
       // 2. Update allocation status
       const totalPaid = allocation.paidAmount.add(amountDecimal);
-      const isCompleted = totalPaid.greaterThanOrEqualTo(allocation.totalAmount);
+      const isCompleted = totalPaid.greaterThanOrEqualTo(
+        allocation.totalAmount,
+      );
 
       await tx.feeAllocation.update({
         where: { id: dto.feeAllocationId },

@@ -1,8 +1,23 @@
-import { 
-  Controller, Get, Post, Delete, Body, Param, Req, Query, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Req,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { ExamService } from './exam.service';
 import { CreateExamDto } from './dto/create-exam.dto';
@@ -32,7 +47,9 @@ export class ExamController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequirePermissions('exams:create')
-  @ApiOperation({ summary: 'Create a new exam schedule container (Admin only)' })
+  @ApiOperation({
+    summary: 'Create a new exam schedule container (Admin only)',
+  })
   async createExam(@Req() req: any, @Body() dto: CreateExamDto) {
     const data = await this.examService.createExam(req.tenant.id, dto);
     return {
@@ -105,9 +122,13 @@ export class ExamController {
   async findPapers(
     @Req() req: any,
     @Query('examId') examId?: string,
-    @Query('batchId') batchId?: string
+    @Query('batchId') batchId?: string,
   ) {
-    const data = await this.examService.findPapers(req.tenant.id, examId, batchId);
+    const data = await this.examService.findPapers(
+      req.tenant.id,
+      examId,
+      batchId,
+    );
     return {
       success: true,
       data,
@@ -148,9 +169,15 @@ export class ExamController {
   @Post('marks/bulk')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('exams:create')
-  @ApiOperation({ summary: 'Record student exam marks entry (Teacher/Admin only)' })
+  @ApiOperation({
+    summary: 'Record student exam marks entry (Teacher/Admin only)',
+  })
   async submitMarks(@Req() req: any, @Body() dto: BulkMarksEntryDto) {
-    const data = await this.examService.submitMarks(req.tenant.id, req.user.id, dto);
+    const data = await this.examService.submitMarks(
+      req.tenant.id,
+      req.user.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -160,7 +187,10 @@ export class ExamController {
 
   @Get('papers/:id/ranks')
   @RequirePermissions('exams:read')
-  @ApiOperation({ summary: 'Get student rank listings of an exam paper based on score performance' })
+  @ApiOperation({
+    summary:
+      'Get student rank listings of an exam paper based on score performance',
+  })
   @ApiParam({ name: 'id', description: 'Exam Paper UUID' })
   async getExamRanks(@Req() req: any, @Param('id') id: string) {
     const data = await this.examService.getExamRanks(req.tenant.id, id);
@@ -171,17 +201,53 @@ export class ExamController {
     };
   }
 
+  @Get('reports/me')
+  @RequirePermissions('exams:read')
+  @ApiOperation({
+    summary: 'Generate personal student academic report card transcript',
+  })
+  @ApiQuery({
+    name: 'examId',
+    required: false,
+    description: 'Optional Exam container UUID',
+  })
+  async getMyReportCard(
+    @Req() req: any,
+    @Query('examId') examId?: string,
+  ) {
+    const data = await this.examService.getMyReportCard(
+      req.tenant.id,
+      req.user.sub,
+      examId,
+    );
+    return {
+      success: true,
+      data,
+      message: 'Student term report card generated successfully.',
+    };
+  }
+
   @Get('reports/student/:studentId')
   @RequirePermissions('exams:read')
-  @ApiOperation({ summary: 'Generate student academic term report card transcript' })
+  @ApiOperation({
+    summary: 'Generate student academic term report card transcript',
+  })
   @ApiParam({ name: 'studentId', description: 'Student UUID' })
-  @ApiQuery({ name: 'examId', required: true, description: 'Exam container UUID' })
+  @ApiQuery({
+    name: 'examId',
+    required: false,
+    description: 'Optional Exam container UUID',
+  })
   async getStudentReportCard(
     @Req() req: any,
     @Param('studentId') studentId: string,
-    @Query('examId') examId: string
+    @Query('examId') examId?: string,
   ) {
-    const data = await this.examService.getStudentReportCard(req.tenant.id, studentId, examId);
+    const data = await this.examService.getStudentReportCard(
+      req.tenant.id,
+      studentId,
+      examId,
+    );
     return {
       success: true,
       data,

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from './storage.service';
 import { CreateMediaFileDto, AccessLevel } from './dto/create-media-file.dto';
@@ -8,25 +12,44 @@ import * as path from 'path';
 export class MediaService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storageService: StorageService
+    private readonly storageService: StorageService,
   ) {}
 
   // ==========================================
   // TYPE & SIZE VALIDATION
   // ==========================================
 
-  private validateFile(originalFilename: string, mimeType: string, fileSize: number) {
+  private validateFile(
+    originalFilename: string,
+    mimeType: string,
+    fileSize: number,
+  ) {
     const ext = path.extname(originalFilename).toLowerCase();
-    const allowedExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.pdf', '.mp4', '.doc', '.docx', '.xls', '.xlsx'];
-    
+    const allowedExtensions = [
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.gif',
+      '.pdf',
+      '.mp4',
+      '.doc',
+      '.docx',
+      '.xls',
+      '.xlsx',
+    ];
+
     if (!allowedExtensions.includes(ext)) {
-      throw new BadRequestException(`File extension "${ext}" is not supported.`);
+      throw new BadRequestException(
+        `File extension "${ext}" is not supported.`,
+      );
     }
 
     // Size limit checking: max 50MB (52428800 bytes)
     const maxLimit = 52428800;
     if (fileSize > maxLimit) {
-      throw new BadRequestException('File size exceeds the maximum limit of 50MB.');
+      throw new BadRequestException(
+        'File size exceeds the maximum limit of 50MB.',
+      );
     }
   }
 
@@ -34,11 +57,18 @@ export class MediaService {
   // SIGNED URLS & UPLOADS
   // ==========================================
 
-  async generatePresignedUploadUrl(academyId: string, userId: string, dto: CreateMediaFileDto) {
+  async generatePresignedUploadUrl(
+    academyId: string,
+    userId: string,
+    dto: CreateMediaFileDto,
+  ) {
     this.validateFile(dto.originalFilename, dto.mimeType, dto.fileSize);
 
     const uniqueId = `${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
-    const sanitizedFilename = dto.originalFilename.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const sanitizedFilename = dto.originalFilename.replace(
+      /[^a-zA-Z0-9.-]/g,
+      '_',
+    );
     const storagePath = `${academyId}/media/${uniqueId}_${sanitizedFilename}`;
     const bucketName = process.env.STORAGE_BUCKET_NAME || 'study-materials';
 
@@ -57,11 +87,17 @@ export class MediaService {
       },
     });
 
-    const signedUrl = await this.storageService.createSignedUrl(bucketName, storagePath, 3600);
+    const signedUrl = await this.storageService.createSignedUrl(
+      bucketName,
+      storagePath,
+      3600,
+    );
 
     return {
       id: media.id,
-      uploadUrl: signedUrl || `https://supabase.co/storage/v1/object/${bucketName}/${storagePath}`,
+      uploadUrl:
+        signedUrl ||
+        `https://supabase.co/storage/v1/object/${bucketName}/${storagePath}`,
       storagePath,
       bucketName,
       accessLevel: media.accessLevel,
@@ -77,12 +113,19 @@ export class MediaService {
       throw new NotFoundException('Media asset profile not found.');
     }
 
-    const bucket = media.bucketName || process.env.STORAGE_BUCKET_NAME || 'study-materials';
-    const signedUrl = await this.storageService.createSignedUrl(bucket, media.storagePath, 3600);
+    const bucket =
+      media.bucketName || process.env.STORAGE_BUCKET_NAME || 'study-materials';
+    const signedUrl = await this.storageService.createSignedUrl(
+      bucket,
+      media.storagePath,
+      3600,
+    );
 
     return {
       id: media.id,
-      downloadUrl: signedUrl || `https://supabase.co/storage/v1/object/${bucket}/${media.storagePath}`,
+      downloadUrl:
+        signedUrl ||
+        `https://supabase.co/storage/v1/object/${bucket}/${media.storagePath}`,
       filename: media.originalFilename,
       mimeType: media.mimeType,
     };

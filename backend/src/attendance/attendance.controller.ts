@@ -1,8 +1,22 @@
-import { 
-  Controller, Get, Post, Body, Query, Param, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Query,
+  Param,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiQuery, ApiParam, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiQuery,
+  ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AttendanceService } from './attendance.service';
 import { SubmitStudentAttendanceDto } from './dto/submit-student-attendance.dto';
@@ -31,9 +45,18 @@ export class AttendanceController {
   @Post('students')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('attendance:create')
-  @ApiOperation({ summary: 'Submit bulk student attendance register (Teacher/Admin)' })
-  async submitStudentAttendance(@Req() req: any, @Body() dto: SubmitStudentAttendanceDto) {
-    const data = await this.attendanceService.submitStudentAttendance(req.tenant.id, req.user.id, dto);
+  @ApiOperation({
+    summary: 'Submit bulk student attendance register (Teacher/Admin)',
+  })
+  async submitStudentAttendance(
+    @Req() req: any,
+    @Body() dto: SubmitStudentAttendanceDto,
+  ) {
+    const data = await this.attendanceService.submitStudentAttendance(
+      req.tenant.id,
+      req.user.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -43,21 +66,27 @@ export class AttendanceController {
 
   @Get('students')
   @RequirePermissions('attendance:read')
-  @ApiOperation({ summary: 'Retrieve student attendance report for specific day and batch' })
+  @ApiOperation({
+    summary: 'Retrieve student attendance report for specific day and batch',
+  })
   @ApiQuery({ name: 'batchId', required: true, description: 'Batch UUID' })
   @ApiQuery({ name: 'date', required: true, description: 'Date YYYY-MM-DD' })
-  @ApiQuery({ name: 'subjectId', required: false, description: 'Optional Subject UUID' })
+  @ApiQuery({
+    name: 'subjectId',
+    required: false,
+    description: 'Optional Subject UUID',
+  })
   async getStudentAttendanceReport(
     @Req() req: any,
     @Query('batchId') batchId: string,
     @Query('date') date: string,
-    @Query('subjectId') subjectId?: string
+    @Query('subjectId') subjectId?: string,
   ) {
     const data = await this.attendanceService.getStudentAttendanceReport(
       req.tenant.id,
       batchId,
       date,
-      subjectId
+      subjectId,
     );
     return {
       success: true,
@@ -76,13 +105,13 @@ export class AttendanceController {
     @Req() req: any,
     @Param('studentId') studentId: string,
     @Query('year') year: string,
-    @Query('month') month: string
+    @Query('month') month: string,
   ) {
     const data = await this.attendanceService.getStudentMonthlyReport(
       req.tenant.id,
       studentId,
       parseInt(year, 10),
-      parseInt(month, 10)
+      parseInt(month, 10),
     );
     return {
       success: true,
@@ -93,15 +122,17 @@ export class AttendanceController {
 
   @Get('students/:studentId/subject-wise')
   @RequirePermissions('attendance:read')
-  @ApiOperation({ summary: 'Retrieve student subject-wise attendance summary percentages' })
+  @ApiOperation({
+    summary: 'Retrieve student subject-wise attendance summary percentages',
+  })
   @ApiParam({ name: 'studentId', description: 'Student UUID' })
   async getStudentSubjectWiseAttendance(
     @Req() req: any,
-    @Param('studentId') studentId: string
+    @Param('studentId') studentId: string,
   ) {
     const data = await this.attendanceService.getStudentSubjectWiseAttendance(
       req.tenant.id,
-      studentId
+      studentId,
     );
     return {
       success: true,
@@ -118,8 +149,14 @@ export class AttendanceController {
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('settings:update')
   @ApiOperation({ summary: 'Submit bulk teacher attendance logs (Admin only)' })
-  async submitTeacherAttendance(@Req() req: any, @Body() dto: SubmitTeacherAttendanceDto) {
-    const data = await this.attendanceService.submitTeacherAttendance(req.tenant.id, dto);
+  async submitTeacherAttendance(
+    @Req() req: any,
+    @Body() dto: SubmitTeacherAttendanceDto,
+  ) {
+    const data = await this.attendanceService.submitTeacherAttendance(
+      req.tenant.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -131,8 +168,14 @@ export class AttendanceController {
   @RequirePermissions('settings:read')
   @ApiOperation({ summary: 'Retrieve teacher daily logs report (Admin only)' })
   @ApiQuery({ name: 'date', required: true, description: 'Date YYYY-MM-DD' })
-  async getTeacherAttendanceReport(@Req() req: any, @Query('date') date: string) {
-    const data = await this.attendanceService.getTeacherAttendanceReport(req.tenant.id, date);
+  async getTeacherAttendanceReport(
+    @Req() req: any,
+    @Query('date') date: string,
+  ) {
+    const data = await this.attendanceService.getTeacherAttendanceReport(
+      req.tenant.id,
+      date,
+    );
     return {
       success: true,
       data,
@@ -150,13 +193,13 @@ export class AttendanceController {
     @Req() req: any,
     @Param('teacherId') teacherId: string,
     @Query('year') year: string,
-    @Query('month') month: string
+    @Query('month') month: string,
   ) {
     const data = await this.attendanceService.getTeacherMonthlyReport(
       req.tenant.id,
       teacherId,
       parseInt(year, 10),
-      parseInt(month, 10)
+      parseInt(month, 10),
     );
     return {
       success: true,
@@ -171,10 +214,22 @@ export class AttendanceController {
 
   @Get('analytics')
   @RequirePermissions('attendance:read')
-  @ApiOperation({ summary: 'Retrieve present rate analytics statistics for batch charts' })
-  @ApiQuery({ name: 'batchId', required: false, description: 'Filter by Batch UUID' })
-  async getAttendanceAnalytics(@Req() req: any, @Query('batchId') batchId?: string) {
-    const data = await this.attendanceService.getAttendanceAnalytics(req.tenant.id, { batchId });
+  @ApiOperation({
+    summary: 'Retrieve present rate analytics statistics for batch charts',
+  })
+  @ApiQuery({
+    name: 'batchId',
+    required: false,
+    description: 'Filter by Batch UUID',
+  })
+  async getAttendanceAnalytics(
+    @Req() req: any,
+    @Query('batchId') batchId?: string,
+  ) {
+    const data = await this.attendanceService.getAttendanceAnalytics(
+      req.tenant.id,
+      { batchId },
+    );
     return {
       success: true,
       data,

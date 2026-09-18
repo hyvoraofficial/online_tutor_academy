@@ -15,7 +15,7 @@ export class LoggingMiddleware implements NestMiddleware {
       const duration = Date.now() - startTime;
 
       this.logger.log(
-        `[${method}] ${originalUrl} - Status: ${statusCode} - Time: ${duration}ms - IP: ${ip} - UA: ${userAgent}`
+        `[${method}] ${originalUrl} - Status: ${statusCode} - Time: ${duration}ms - IP: ${ip} - UA: ${userAgent}`,
       );
     });
 

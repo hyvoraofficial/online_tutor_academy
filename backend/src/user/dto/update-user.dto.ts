@@ -4,7 +4,7 @@ import { IsEmail, IsOptional, IsString, IsEnum } from 'class-validator';
 export enum UserStatus {
   ACTIVE = 'active',
   SUSPENDED = 'suspended',
-  INACTIVE = 'inactive'
+  INACTIVE = 'inactive',
 }
 
 export class UpdateUserDto {

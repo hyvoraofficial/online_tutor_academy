@@ -1,10 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsEnum, IsOptional, IsObject } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsEnum,
+  IsOptional,
+  IsObject,
+} from 'class-validator';
 
 export enum PageStatus {
   DRAFT = 'draft',
   PUBLISHED = 'published',
-  ARCHIVED = 'archived'
+  ARCHIVED = 'archived',
 }
 
 export class CreatePageDto {
@@ -18,7 +24,10 @@ export class CreatePageDto {
   @IsNotEmpty()
   slug: string;
 
-  @ApiProperty({ example: { sections: [{ type: 'hero', heading: 'Welcome' }] }, description: 'JSON data structure for layout contents' })
+  @ApiProperty({
+    example: { sections: [{ type: 'hero', heading: 'Welcome' }] },
+    description: 'JSON data structure for layout contents',
+  })
   @IsObject()
   @IsNotEmpty()
   content: Record<string, any>;
@@ -33,7 +42,10 @@ export class CreatePageDto {
   @IsOptional()
   metaTitle?: string;
 
-  @ApiProperty({ example: 'SaaS portal describing academic values', required: false })
+  @ApiProperty({
+    example: 'SaaS portal describing academic values',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   metaDescription?: string;

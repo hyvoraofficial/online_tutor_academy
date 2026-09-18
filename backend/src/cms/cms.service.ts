@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePageDto } from './dto/create-page.dto';
 import { CreateTestimonialDto } from './dto/create-testimonial.dto';
@@ -19,7 +23,9 @@ export class CmsService {
     });
 
     if (slugExists) {
-      throw new BadRequestException(`Slug path "${dto.slug}" is already mapped.`);
+      throw new BadRequestException(
+        `Slug path "${dto.slug}" is already mapped.`,
+      );
     }
 
     return this.prisma.websitePage.create({
@@ -119,7 +125,12 @@ export class CmsService {
     });
   }
 
-  async resolveContact(academyId: string, resolvedBy: string, id: string, notes: string) {
+  async resolveContact(
+    academyId: string,
+    resolvedBy: string,
+    id: string,
+    notes: string,
+  ) {
     const query = await this.prisma.contactEnquiry.findFirst({
       where: { id, academyId, deletedAt: null },
     });
@@ -142,12 +153,18 @@ export class CmsService {
   // ADMISSION ENQUIRY OPERATIONS
   // ==========================================
 
-  async submitAdmissionEnquiry(academyId: string, dto: SubmitAdmissionEnquiryDto) {
+  async submitAdmissionEnquiry(
+    academyId: string,
+    dto: SubmitAdmissionEnquiryDto,
+  ) {
     if (dto.courseId) {
       const course = await this.prisma.course.findFirst({
         where: { id: dto.courseId, academyId, deletedAt: null },
       });
-      if (!course) throw new BadRequestException('Target Course is invalid or deactivated.');
+      if (!course)
+        throw new BadRequestException(
+          'Target Course is invalid or deactivated.',
+        );
     }
 
     return this.prisma.admissionEnquiry.create({

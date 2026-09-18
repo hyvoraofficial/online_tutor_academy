@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { SubmitAssignmentDto } from './dto/submit-assignment.dto';
@@ -19,7 +23,9 @@ export class AssignmentService {
       where: { userId: teacherId, academyId, deletedAt: null },
     });
     if (!teacher) {
-      throw new BadRequestException('User is not mapped as an institutional teacher.');
+      throw new BadRequestException(
+        'User is not mapped as an institutional teacher.',
+      );
     }
 
     // Validate batch
@@ -55,7 +61,10 @@ export class AssignmentService {
     });
   }
 
-  async findAll(academyId: string, filters: { batchId?: string; subjectId?: string }) {
+  async findAll(
+    academyId: string,
+    filters: { batchId?: string; subjectId?: string },
+  ) {
     const whereClause: any = { academyId, deletedAt: null };
     if (filters.batchId) whereClause.batchId = filters.batchId;
     if (filters.subjectId) whereClause.subjectId = filters.subjectId;
@@ -113,13 +122,20 @@ export class AssignmentService {
   // STUDENT SUBMISSION OPERATIONS
   // ==========================================
 
-  async submit(academyId: string, userId: string, assignmentId: string, dto: SubmitAssignmentDto) {
+  async submit(
+    academyId: string,
+    userId: string,
+    assignmentId: string,
+    dto: SubmitAssignmentDto,
+  ) {
     const student = await this.prisma.student.findFirst({
       where: { userId, academyId, deletedAt: null },
     });
 
     if (!student) {
-      throw new BadRequestException('User is not authorized as an enrolled student.');
+      throw new BadRequestException(
+        'User is not authorized as an enrolled student.',
+      );
     }
 
     const assignment = await this.prisma.assignment.findFirst({
@@ -190,7 +206,12 @@ export class AssignmentService {
   // TEACHER REVIEW & GRADING OPERATIONS
   // ==========================================
 
-  async grade(academyId: string, gradedBy: string, submissionId: string, dto: GradeSubmissionDto) {
+  async grade(
+    academyId: string,
+    gradedBy: string,
+    submissionId: string,
+    dto: GradeSubmissionDto,
+  ) {
     const submission = await this.prisma.assignmentSubmission.findFirst({
       where: { id: submissionId, academyId, deletedAt: null },
       include: { assignment: true },
@@ -202,7 +223,9 @@ export class AssignmentService {
 
     const marksDecimal = new Prisma.Decimal(dto.marksObtained.toString());
     if (marksDecimal.greaterThan(submission.assignment.maxMarks)) {
-      throw new BadRequestException('Grades obtained cannot exceed assignment max marks.');
+      throw new BadRequestException(
+        'Grades obtained cannot exceed assignment max marks.',
+      );
     }
 
     return this.prisma.assignmentSubmission.update({

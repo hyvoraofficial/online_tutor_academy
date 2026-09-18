@@ -1,8 +1,24 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { TeacherService } from './teacher.service';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
@@ -27,9 +43,14 @@ export class TeacherController {
   constructor(private readonly teacherService: TeacherService) {}
 
   @Get('profile/me')
-  @ApiOperation({ summary: 'Get current logged-in teacher profile and class schedules' })
+  @ApiOperation({
+    summary: 'Get current logged-in teacher profile and class schedules',
+  })
   async findMe(@Req() req: any) {
-    const data = await this.teacherService.findOneByUser(req.tenant.id, req.user.id);
+    const data = await this.teacherService.findOneByUser(
+      req.tenant.id,
+      req.user.id,
+    );
     return {
       success: true,
       data,
@@ -40,14 +61,18 @@ export class TeacherController {
   @Get()
   @RequirePermissions('teachers:read')
   @ApiOperation({ summary: 'List all teachers under active tenant' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search teachers by name or employee number' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search teachers by name or employee number',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   async findAll(
     @Req() req: any,
     @Query('search') search?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
@@ -98,7 +123,7 @@ export class TeacherController {
   async update(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: UpdateTeacherDto
+    @Body() dto: UpdateTeacherDto,
   ) {
     const data = await this.teacherService.update(req.tenant.id, id, dto);
     return {
@@ -113,16 +138,22 @@ export class TeacherController {
   @ApiOperation({ summary: 'Delete or soft-delete a teacher profile' })
   @ApiParam({ name: 'id', description: 'Teacher UUID' })
   async remove(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('id') id: string,
-    @Query('permanent') permanent?: string
+    @Query('permanent') permanent?: string,
   ) {
     const isPermanent = permanent === 'true' || permanent === '1';
-    const data = await this.teacherService.remove(req.tenant.id, id, isPermanent);
+    const data = await this.teacherService.remove(
+      req.tenant.id,
+      id,
+      isPermanent,
+    );
     return {
       success: true,
       data,
-      message: isPermanent ? 'Teacher profile deleted permanently from database.' : 'Teacher profile soft-deleted successfully.',
+      message: isPermanent
+        ? 'Teacher profile deleted permanently from database.'
+        : 'Teacher profile soft-deleted successfully.',
     };
   }
 
@@ -138,7 +169,7 @@ export class TeacherController {
   async applyLeave(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: ApplyLeaveDto
+    @Body() dto: ApplyLeaveDto,
   ) {
     const data = await this.teacherService.applyLeave(req.tenant.id, id, dto);
     return {
@@ -170,14 +201,14 @@ export class TeacherController {
     @Req() req: any,
     @Param('id') id: string,
     @Param('leaveId') leaveId: string,
-    @Body() dto: ApproveLeaveDto
+    @Body() dto: ApproveLeaveDto,
   ) {
     const data = await this.teacherService.approveLeave(
       req.tenant.id,
       id,
       leaveId,
       req.user.id,
-      dto
+      dto,
     );
     return {
       success: true,
@@ -192,7 +223,9 @@ export class TeacherController {
 
   @Get(':id/timetable')
   @RequirePermissions('teachers:read')
-  @ApiOperation({ summary: 'Retrieve teacher weekly class timetables schedules' })
+  @ApiOperation({
+    summary: 'Retrieve teacher weekly class timetables schedules',
+  })
   @ApiParam({ name: 'id', description: 'Teacher UUID' })
   async getTimetable(@Req() req: any, @Param('id') id: string) {
     const data = await this.teacherService.getTimetable(req.tenant.id, id);

@@ -47,6 +47,14 @@ export const teacherService = {
     return rawList;
   },
 
+  findAll: async (search?: string, status?: string, page: number = 1, limit: number = 100): Promise<{ teachers: Teacher[]; meta: { total: number; page: number; limit: number; totalPages: number } }> => {
+    const list = await teacherService.getTeachers(search);
+    return {
+      teachers: list,
+      meta: { total: list.length, page, limit, totalPages: 1 },
+    };
+  },
+
   getTeacherById: async (id: string): Promise<Teacher> => {
     const token = getAuthToken();
     const response = await fetch(`${API_BASE_URL}/teachers/${id}`, {

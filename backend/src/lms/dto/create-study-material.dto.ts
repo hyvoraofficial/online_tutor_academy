@@ -1,36 +1,57 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsOptional, IsUUID, IsEnum, IsArray } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsOptional,
+  IsUUID,
+  IsEnum,
+  IsArray,
+} from 'class-validator';
 
 export enum AccessLevel {
   PUBLIC = 'public',
   REGISTERED = 'registered',
-  BATCH_ONLY = 'batch_only'
+  BATCH_ONLY = 'batch_only',
 }
 
 export enum MaterialType {
   PDF = 'pdf',
   NOTES = 'notes',
   LINK = 'link',
-  YOUTUBE = 'youtube'
+  YOUTUBE = 'youtube',
 }
 
 export class CreateStudyMaterialDto {
-  @ApiProperty({ example: 'Introduction to Calculus notes', description: 'Title of the material' })
+  @ApiProperty({
+    example: 'Introduction to Calculus notes',
+    description: 'Title of the material',
+  })
   @IsString()
   @IsNotEmpty()
   title: string;
 
-  @ApiProperty({ example: 'Complete differential calculus notes term-1', required: false })
+  @ApiProperty({
+    example: 'Complete differential calculus notes term-1',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   description?: string;
 
-  @ApiProperty({ example: 'sub11111-1111-1111-1111-111111111111', description: 'Subject UUID', required: false })
+  @ApiProperty({
+    example: 'sub11111-1111-1111-1111-111111111111',
+    description: 'Subject UUID',
+    required: false,
+  })
   @IsUUID()
   @IsOptional()
   subjectId?: string;
 
-  @ApiProperty({ example: 'f3333333-3333-3333-3333-333333333333', description: 'Uploaded Media File UUID', required: false })
+  @ApiProperty({
+    example: 'f3333333-3333-3333-3333-333333333333',
+    description: 'Uploaded Media File UUID',
+    required: false,
+  })
   @IsUUID()
   @IsOptional()
   mediaFileId?: string;
@@ -40,7 +61,11 @@ export class CreateStudyMaterialDto {
   @IsOptional()
   materialType?: MaterialType;
 
-  @ApiProperty({ example: 'https://youtube.com/watch?v=123456', description: 'External or YouTube video link URL', required: false })
+  @ApiProperty({
+    example: 'https://youtube.com/watch?v=123456',
+    description: 'External or YouTube video link URL',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   url?: string;
@@ -50,7 +75,11 @@ export class CreateStudyMaterialDto {
   @IsNotEmpty()
   accessLevel: AccessLevel;
 
-  @ApiProperty({ example: ['b1111111-1111-1111-1111-111111111111'], description: 'Batches mapped to this study resource', required: false })
+  @ApiProperty({
+    example: ['b1111111-1111-1111-1111-111111111111'],
+    description: 'Batches mapped to this study resource',
+    required: false,
+  })
   @IsArray()
   @IsOptional()
   batchIds?: string[];

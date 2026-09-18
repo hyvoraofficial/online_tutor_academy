@@ -11,7 +11,11 @@ export class AttendanceService {
   // STUDENT ATTENDANCE OPERATIONS
   // ==========================================
 
-  async submitStudentAttendance(academyId: string, teacherUserId: string, dto: SubmitStudentAttendanceDto) {
+  async submitStudentAttendance(
+    academyId: string,
+    teacherUserId: string,
+    dto: SubmitStudentAttendanceDto,
+  ) {
     const attendanceDate = new Date(dto.date);
 
     return this.prisma.$transaction(async (tx: any) => {
@@ -19,7 +23,7 @@ export class AttendanceService {
       const teacherRecord = await tx.teacher.findFirst({
         where: { userId: teacherUserId, academyId, deletedAt: null },
       });
-      
+
       let resolvedTeacherId = teacherRecord?.id;
       if (!resolvedTeacherId) {
         const fallbackTeacher = await tx.teacher.findFirst({
@@ -29,7 +33,9 @@ export class AttendanceService {
       }
 
       if (!resolvedTeacherId) {
-        throw new BadRequestException('No active teacher profile exists to log attendance.');
+        throw new BadRequestException(
+          'No active teacher profile exists to log attendance.',
+        );
       }
 
       // 1. Upsert principal attendance session record
@@ -54,7 +60,7 @@ export class AttendanceService {
       });
 
       // 2. Map student records
-      const recordPromises = dto.records.map((r: any) => 
+      const recordPromises = dto.records.map((r: any) =>
         tx.attendanceRecord.upsert({
           where: {
             uq_attendance_record: {
@@ -74,15 +80,24 @@ export class AttendanceService {
             status: r.status,
             remarks: r.remarks,
           },
-        })
+        }),
       );
 
       await Promise.all(recordPromises);
-      return { attendanceId: attendance.id, date: dto.date, recordsCount: dto.records.length };
+      return {
+        attendanceId: attendance.id,
+        date: dto.date,
+        recordsCount: dto.records.length,
+      };
     });
   }
 
-  async getStudentAttendanceReport(academyId: string, batchId: string, date: string, subjectId?: string) {
+  async getStudentAttendanceReport(
+    academyId: string,
+    batchId: string,
+    date: string,
+    subjectId?: string,
+  ) {
     const attendance = await this.prisma.attendance.findFirst({
       where: {
         academyId,
@@ -115,7 +130,12 @@ export class AttendanceService {
     }));
   }
 
-  async getStudentMonthlyReport(academyId: string, studentId: string, year: number, month: number) {
+  async getStudentMonthlyReport(
+    academyId: string,
+    studentId: string,
+    year: number,
+    month: number,
+  ) {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0);
 
@@ -176,7 +196,12 @@ export class AttendanceService {
     });
 
     if (!student || !student.course) {
-      return { studentId, courseName: '', overallPercentage: 0, subjectStats: [] };
+      return {
+        studentId,
+        courseName: '',
+        overallPercentage: 0,
+        subjectStats: [],
+      };
     }
 
     const subjects = student.course.subjects;
@@ -198,8 +223,13 @@ export class AttendanceService {
         });
 
         const totalSessions = records.length;
-        const presentCount = records.filter((r: any) => r.status === 'present' || r.status === 'late').length;
-        const percentage = totalSessions > 0 ? parseFloat(((presentCount / totalSessions) * 100).toFixed(1)) : 100;
+        const presentCount = records.filter(
+          (r: any) => r.status === 'present' || r.status === 'late',
+        ).length;
+        const percentage =
+          totalSessions > 0
+            ? parseFloat(((presentCount / totalSessions) * 100).toFixed(1))
+            : 100;
 
         totalSessionsSum += totalSessions;
         totalPresentSum += presentCount;
@@ -213,14 +243,20 @@ export class AttendanceService {
           absentCount: totalSessions - presentCount,
           percentage,
         };
-      })
+      }),
     );
 
-    const overallPercentage = totalSessionsSum > 0
-      ? parseFloat(((totalPresentSum / totalSessionsSum) * 100).toFixed(1))
-      : subjectStats.length > 0
-        ? parseFloat((subjectStats.reduce((acc, curr) => acc + curr.percentage, 0) / subjectStats.length).toFixed(1))
-        : 100;
+    const overallPercentage =
+      totalSessionsSum > 0
+        ? parseFloat(((totalPresentSum / totalSessionsSum) * 100).toFixed(1))
+        : subjectStats.length > 0
+          ? parseFloat(
+              (
+                subjectStats.reduce((acc, curr) => acc + curr.percentage, 0) /
+                subjectStats.length
+              ).toFixed(1),
+            )
+          : 100;
 
     return {
       studentId,
@@ -234,7 +270,10 @@ export class AttendanceService {
   // TEACHER ATTENDANCE OPERATIONS
   // ==========================================
 
-  async submitTeacherAttendance(academyId: string, dto: SubmitTeacherAttendanceDto) {
+  async submitTeacherAttendance(
+    academyId: string,
+    dto: SubmitTeacherAttendanceDto,
+  ) {
     const attendanceDate = new Date(dto.date);
 
     return this.prisma.$transaction(async (tx: any) => {
@@ -258,7 +297,7 @@ export class AttendanceService {
             status: r.status,
             remarks: r.remarks,
           },
-        })
+        }),
       );
 
       await Promise.all(recordPromises);
@@ -290,7 +329,12 @@ export class AttendanceService {
     }));
   }
 
-  async getTeacherMonthlyReport(academyId: string, teacherId: string, year: number, month: number) {
+  async getTeacherMonthlyReport(
+    academyId: string,
+    teacherId: string,
+    year: number,
+    month: number,
+  ) {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0);
 
@@ -332,7 +376,10 @@ export class AttendanceService {
   // ATTENDANCE ANALYTICS
   // ==========================================
 
-  async getAttendanceAnalytics(academyId: string, filters: { batchId?: string }) {
+  async getAttendanceAnalytics(
+    academyId: string,
+    filters: { batchId?: string },
+  ) {
     // Calculates percentage stats
     const whereClause: any = { academyId, deletedAt: null };
     if (filters.batchId) whereClause.batchId = filters.batchId;
@@ -348,7 +395,9 @@ export class AttendanceService {
 
     const analytics = attendances.map((a: any) => {
       const total = a.records.length;
-      const present = a.records.filter((r: any) => r.status === 'present' || r.status === 'late').length;
+      const present = a.records.filter(
+        (r: any) => r.status === 'present' || r.status === 'late',
+      ).length;
       const rate = total > 0 ? (present / total) * 100 : 0;
 
       return {

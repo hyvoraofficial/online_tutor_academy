@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAcademyDto } from './dto/create-academy.dto';
 import { UpdateAcademySettingsDto } from './dto/update-academy-settings.dto';
@@ -15,7 +19,9 @@ export class AcademyService {
       where: { subdomain: dto.subdomain },
     });
     if (subdomainExists) {
-      throw new BadRequestException(`Subdomain "${dto.subdomain}" is already registered.`);
+      throw new BadRequestException(
+        `Subdomain "${dto.subdomain}" is already registered.`,
+      );
     }
 
     if (dto.domain) {
@@ -23,7 +29,9 @@ export class AcademyService {
         where: { domain: dto.domain },
       });
       if (domainExists) {
-        throw new BadRequestException(`Custom domain "${dto.domain}" is already mapped.`);
+        throw new BadRequestException(
+          `Custom domain "${dto.domain}" is already mapped.`,
+        );
       }
     }
 

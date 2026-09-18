@@ -8,7 +8,8 @@ import * as crypto from 'crypto';
 
 function generateSecurePassword(): string {
   const length = Math.floor(Math.random() * 5) + 12; // 12 to 16 characters
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()';
+  const chars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()';
   let password = '';
   const bytes = crypto.randomBytes(length);
   for (let i = 0; i < length; i++) {
@@ -21,7 +22,9 @@ function getStudentPassword(user: any, admissionNumber: string): string {
   if (user?.initialPassword) {
     return user.initialPassword;
   }
-  const code = (admissionNumber || 'STD').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const code = (admissionNumber || 'STD')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
   return `Std#${code}2026!`;
 }
 
@@ -31,7 +34,15 @@ export class StudentRepository {
 
   async findAll(
     academyId: string,
-    filters: { search?: string; status?: string; branchId?: string; courseId?: string; batchId?: string; limit?: number; page?: number }
+    filters: {
+      search?: string;
+      status?: string;
+      branchId?: string;
+      courseId?: string;
+      batchId?: string;
+      limit?: number;
+      page?: number;
+    },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
@@ -124,8 +135,12 @@ export class StudentRepository {
       temporaryPassword: getStudentPassword(std.user, std.admissionNumber),
       createdAt: std.createdAt,
       updatedAt: std.updatedAt,
-      branch: std.branch ? { id: std.branch.id, name: std.branch.name, code: std.branch.code } : null,
-      course: std.course ? { id: std.course.id, name: std.course.name, code: std.course.code } : null,
+      branch: std.branch
+        ? { id: std.branch.id, name: std.branch.name, code: std.branch.code }
+        : null,
+      course: std.course
+        ? { id: std.course.id, name: std.course.name, code: std.course.code }
+        : null,
       batch: std.batch ? { id: std.batch.id, name: std.batch.name } : null,
     }));
 
@@ -179,12 +194,29 @@ export class StudentRepository {
       phone: student.user.phone,
       status: student.user.status,
       lastLoginAt: student.user.lastLoginAt,
-      temporaryPassword: getStudentPassword(student.user, student.admissionNumber),
+      temporaryPassword: getStudentPassword(
+        student.user,
+        student.admissionNumber,
+      ),
       createdAt: student.createdAt,
       updatedAt: student.updatedAt,
-      branch: student.branch ? { id: student.branch.id, name: student.branch.name, code: student.branch.code } : null,
-      course: student.course ? { id: student.course.id, name: student.course.name, code: student.course.code } : null,
-      batch: student.batch ? { id: student.batch.id, name: student.batch.name } : null,
+      branch: student.branch
+        ? {
+            id: student.branch.id,
+            name: student.branch.name,
+            code: student.branch.code,
+          }
+        : null,
+      course: student.course
+        ? {
+            id: student.course.id,
+            name: student.course.name,
+            code: student.course.code,
+          }
+        : null,
+      batch: student.batch
+        ? { id: student.batch.id, name: student.batch.name }
+        : null,
     };
   }
 
@@ -245,9 +277,23 @@ export class StudentRepository {
       lastLoginAt: student.user.lastLoginAt,
       createdAt: student.createdAt,
       updatedAt: student.updatedAt,
-      branch: student.branch ? { id: student.branch.id, name: student.branch.name, code: student.branch.code } : null,
-      course: student.course ? { id: student.course.id, name: student.course.name, code: student.course.code } : null,
-      batch: student.batch ? { id: student.batch.id, name: student.batch.name } : null,
+      branch: student.branch
+        ? {
+            id: student.branch.id,
+            name: student.branch.name,
+            code: student.branch.code,
+          }
+        : null,
+      course: student.course
+        ? {
+            id: student.course.id,
+            name: student.course.name,
+            code: student.course.code,
+          }
+        : null,
+      batch: student.batch
+        ? { id: student.batch.id, name: student.batch.name }
+        : null,
     };
   }
 
@@ -257,7 +303,9 @@ export class StudentRepository {
       where: { academyId, email: dto.email, deletedAt: null },
     });
     if (emailExists) {
-      throw new BadRequestException(`Email "${dto.email}" is already registered in this Academy.`);
+      throw new BadRequestException(
+        `Email "${dto.email}" is already registered in this Academy.`,
+      );
     }
 
     // Verify branch, course, batch
@@ -265,21 +313,37 @@ export class StudentRepository {
       where: { id: dto.branchId, academyId, deletedAt: null },
     });
     if (!branch) {
-      throw new BadRequestException('The selected Branch is invalid or inactive.');
+      throw new BadRequestException(
+        'The selected Branch is invalid or inactive.',
+      );
     }
 
     const course = await this.prisma.course.findFirst({
-      where: { id: dto.courseId, branchId: dto.branchId, academyId, deletedAt: null },
+      where: {
+        id: dto.courseId,
+        branchId: dto.branchId,
+        academyId,
+        deletedAt: null,
+      },
     });
     if (!course) {
-      throw new BadRequestException('The selected Course is invalid or does not belong to the selected Branch.');
+      throw new BadRequestException(
+        'The selected Course is invalid or does not belong to the selected Branch.',
+      );
     }
 
     const batch = await this.prisma.batch.findFirst({
-      where: { id: dto.batchId, branchId: dto.branchId, academyId, deletedAt: null },
+      where: {
+        id: dto.batchId,
+        branchId: dto.branchId,
+        academyId,
+        deletedAt: null,
+      },
     });
     if (!batch) {
-      throw new BadRequestException('The selected Batch is invalid or does not belong to the selected Branch.');
+      throw new BadRequestException(
+        'The selected Batch is invalid or does not belong to the selected Branch.',
+      );
     }
 
     const admissionNum = dto.admissionNumber || `ADM-${Date.now()}`;
@@ -287,7 +351,9 @@ export class StudentRepository {
       where: { academyId, admissionNumber: admissionNum, deletedAt: null },
     });
     if (admissionExists) {
-      throw new BadRequestException(`Admission number "${admissionNum}" is already assigned.`);
+      throw new BadRequestException(
+        `Admission number "${admissionNum}" is already assigned.`,
+      );
     }
 
     // Retrieve default STUDENT role
@@ -402,7 +468,9 @@ export class StudentRepository {
           admissionNumber: dto.admissionNumber,
           dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
           gender: dto.gender,
-          parentName: dto.parent ? `${dto.parent.fatherName} & ${dto.parent.motherName}` : undefined,
+          parentName: dto.parent
+            ? `${dto.parent.fatherName} & ${dto.parent.motherName}`
+            : undefined,
           parentPhone: dto.parent?.phone,
           parentEmail: dto.parent?.email,
           fatherName: dto.parent?.fatherName,
@@ -444,7 +512,10 @@ export class StudentRepository {
         await tx.student.delete({ where: { id } });
         await tx.userRole.deleteMany({ where: { userId: student.userId } });
         await tx.user.delete({ where: { id: student.userId } });
-        return { success: true, message: 'Student profile permanently deleted from database.' };
+        return {
+          success: true,
+          message: 'Student profile permanently deleted from database.',
+        };
       });
     }
 
@@ -472,14 +543,14 @@ export class StudentRepository {
 
   async assignBatch(academyId: string, studentId: string, dto: AssignBatchDto) {
     const student = await this.prisma.student.findFirst({
-      where: { id: studentId, academyId, deletedAt: null }
+      where: { id: studentId, academyId, deletedAt: null },
     });
     if (!student) {
       throw new BadRequestException('Student profile not found.');
     }
 
     const batch = await this.prisma.batch.findFirst({
-      where: { id: dto.batchId, academyId, deletedAt: null }
+      where: { id: dto.batchId, academyId, deletedAt: null },
     });
     if (!batch) {
       throw new BadRequestException('Target batch not found or inactive.');
@@ -489,8 +560,8 @@ export class StudentRepository {
       where: { id: studentId },
       data: {
         batchId: dto.batchId,
-        rollNumber: dto.rollNumber || student.rollNumber
-      }
+        rollNumber: dto.rollNumber || student.rollNumber,
+      },
     });
   }
 
@@ -518,13 +589,24 @@ export class StudentRepository {
         where: { id: studentId },
         select: { courseId: true },
       });
-      
-      const courseSubjects = student?.courseId ? await this.prisma.subject.findMany({
-        where: { courseId: student.courseId, deletedAt: null },
-      }) : [];
 
-      const subjectsMap: Record<string, { id: string; name: string; code: string; present: number; absent: number }> = {};
-      courseSubjects.forEach(s => {
+      const courseSubjects = student?.courseId
+        ? await this.prisma.subject.findMany({
+            where: { courseId: student.courseId, deletedAt: null },
+          })
+        : [];
+
+      const subjectsMap: Record<
+        string,
+        {
+          id: string;
+          name: string;
+          code: string;
+          present: number;
+          absent: number;
+        }
+      > = {};
+      courseSubjects.forEach((s) => {
         subjectsMap[s.id] = {
           id: s.id,
           name: s.name,
@@ -552,9 +634,10 @@ export class StudentRepository {
         }
       });
 
-      const subjectsList = Object.values(subjectsMap).map(sub => {
+      const subjectsList = Object.values(subjectsMap).map((sub) => {
         const total = sub.present + sub.absent;
-        const percentage = total > 0 ? Number(((sub.present / total) * 100).toFixed(1)) : 100.0;
+        const percentage =
+          total > 0 ? Number(((sub.present / total) * 100).toFixed(1)) : 100.0;
         return {
           ...sub,
           total,
@@ -562,10 +645,16 @@ export class StudentRepository {
         };
       });
 
-      const overallPresent = subjectsList.reduce((sum, s) => sum + s.present, 0);
+      const overallPresent = subjectsList.reduce(
+        (sum, s) => sum + s.present,
+        0,
+      );
       const overallAbsent = subjectsList.reduce((sum, s) => sum + s.absent, 0);
       const overallTotal = overallPresent + overallAbsent;
-      const overallPercentage = overallTotal > 0 ? Number(((overallPresent / overallTotal) * 100).toFixed(1)) : 100.0;
+      const overallPercentage =
+        overallTotal > 0
+          ? Number(((overallPresent / overallTotal) * 100).toFixed(1))
+          : 100.0;
 
       return {
         overall: {
@@ -579,7 +668,7 @@ export class StudentRepository {
     } catch (err) {
       return {
         overall: { present: 0, absent: 0, total: 0, percentage: 100.0 },
-        subjects: []
+        subjects: [],
       };
     }
   }

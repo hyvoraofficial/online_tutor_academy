@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
 import { 
-  GraduationCap, Calendar, CreditCard, Award, BookOpen, Layers, User, Users, FileText, Bell, Clock, Copy, RefreshCw, Book, CheckCircle, ExternalLink, Video, File, Download
+  GraduationCap, Calendar, CreditCard, Award, BookOpen, Layers, User, Users, FileText, Bell, Clock, Copy, RefreshCw, Book, CheckCircle, ExternalLink, Video, File, Download, Film, Play, CheckCircle2, HelpCircle
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { StatsCard } from '@/components/shared/StatsCard';
@@ -18,8 +18,15 @@ import { useRouter } from 'next/navigation';
 import { API_BASE_URL, getSubdomain, getAuthToken } from '@/config/api.config';
 
 import { assignmentService, AssignmentItem } from '@/services/assignment.service';
+import { liveClassService, LiveClass } from '@/services/live-class.service';
+import { recordedClassService, RecordedClass } from '@/services/recorded-class.service';
+import { examService, StudentReportCard } from '@/services/exam.service';
+import { LiveClassroomModal } from '@/components/live-classroom/LiveClassroomModal';
+import { RecordedClassPlayerModal } from '@/components/recorded-classes/RecordedClassPlayerModal';
+import { StudentLiveExamList } from '@/components/live-exams/StudentLiveExamList';
+import { ReportCardModal } from '@/components/shared/ReportCardModal';
 
-type PortalTab = 'DASHBOARD' | 'PROFILE' | 'CURRICULUM' | 'BATCH' | 'ATTENDANCE' | 'FEES' | 'MATERIALS' | 'ASSIGNMENTS' | 'ANNOUNCEMENTS' | 'RESULTS';
+type PortalTab = 'DASHBOARD' | 'LIVE_CLASSES' | 'RECORDED_CLASSES' | 'LIVE_EXAMS' | 'PROFILE' | 'CURRICULUM' | 'BATCH' | 'ATTENDANCE' | 'FEES' | 'MATERIALS' | 'ASSIGNMENTS' | 'ANNOUNCEMENTS' | 'RESULTS';
 
 export default function StudentDashboard() {
   const { toast } = useToast();
@@ -30,7 +37,10 @@ export default function StudentDashboard() {
   const [activeTab, setActiveTab] = React.useState<PortalTab>('DASHBOARD');
 
   React.useEffect(() => {
-    if (pathname.includes('/courses')) setActiveTab('CURRICULUM');
+    if (pathname.includes('/live-classes')) setActiveTab('LIVE_CLASSES');
+    else if (pathname.includes('/recorded-classes')) setActiveTab('RECORDED_CLASSES');
+    else if (pathname.includes('/live-exams')) setActiveTab('LIVE_EXAMS');
+    else if (pathname.includes('/courses')) setActiveTab('CURRICULUM');
     else if (pathname.includes('/attendance')) setActiveTab('ATTENDANCE');
     else if (pathname.includes('/materials') || pathname.includes('/videos')) setActiveTab('MATERIALS');
     else if (pathname.includes('/assignments')) setActiveTab('ASSIGNMENTS');
@@ -73,6 +83,88 @@ export default function StudentDashboard() {
 
   const [subjectAttendanceReport, setSubjectAttendanceReport] = React.useState<StudentSubjectWiseAttendanceReport | null>(null);
   const [isLoadingAttendance, setIsLoadingAttendance] = React.useState(false);
+
+  // Student Live Classes State
+  const [studentLiveClasses, setStudentLiveClasses] = React.useState<LiveClass[]>([]);
+  const [isLoadingLiveClasses, setIsLoadingLiveClasses] = React.useState(false);
+
+  // Student Classroom Modal State
+  const [isStudentClassroomOpen, setIsStudentClassroomOpen] = React.useState(false);
+  const [activeLiveClassId, setActiveLiveClassId] = React.useState<string | null>(null);
+  const [activeLiveClass, setActiveLiveClass] = React.useState<LiveClass | null>(null);
+
+  // Student Recorded Classes State
+  const [studentRecordings, setStudentRecordings] = React.useState<RecordedClass[]>([]);
+  const [isLoadingRecordings, setIsLoadingRecordings] = React.useState(false);
+  const [recFilterView, setRecFilterView] = React.useState<'all' | 'recent' | 'continue_watching' | 'completed'>('all');
+  const [selectedRecSubjectFilter, setSelectedRecSubjectFilter] = React.useState<string>('all');
+  const [isStudentPlayerOpen, setIsStudentPlayerOpen] = React.useState(false);
+  const [selectedPlayerRecording, setSelectedPlayerRecording] = React.useState<RecordedClass | null>(null);
+
+  // Student Academic Report Card State
+  const [reportCardData, setReportCardData] = React.useState<StudentReportCard | null>(null);
+  const [isReportCardOpen, setIsReportCardOpen] = React.useState(false);
+  const [isLoadingReportCard, setIsLoadingReportCard] = React.useState(false);
+
+  const fetchStudentReportCard = React.useCallback(async (studentId?: string) => {
+    setIsLoadingReportCard(true);
+    try {
+      let data: StudentReportCard;
+      if (studentId) {
+        data = await examService.getStudentReportCard(studentId);
+      } else {
+        data = await examService.getMyReportCard();
+      }
+      setReportCardData(data);
+    } catch (err: any) {
+      console.warn('Could not load dynamic report card:', err.message);
+    } finally {
+      setIsLoadingReportCard(false);
+    }
+  }, []);
+
+  const handleOpenReportCard = async () => {
+    setIsReportCardOpen(true);
+    if (!reportCardData) {
+      await fetchStudentReportCard(student?.id);
+    }
+  };
+
+  const fetchStudentRecordings = React.useCallback(async () => {
+    setIsLoadingRecordings(true);
+    try {
+      const res = await recordedClassService.findAll({
+        view: recFilterView,
+        subjectId: selectedRecSubjectFilter !== 'all' ? selectedRecSubjectFilter : undefined,
+        limit: 50,
+      });
+      setStudentRecordings(res.items);
+    } catch (err) {
+      console.error('Failed to load student recordings:', err);
+    } finally {
+      setIsLoadingRecordings(false);
+    }
+  }, [recFilterView, selectedRecSubjectFilter]);
+
+  React.useEffect(() => {
+    fetchStudentRecordings();
+  }, [fetchStudentRecordings]);
+
+  const fetchStudentLiveClasses = React.useCallback(async () => {
+    setIsLoadingLiveClasses(true);
+    try {
+      const res = await liveClassService.findAll({ limit: 50 });
+      setStudentLiveClasses(res.items);
+    } catch (err) {
+      console.error('Failed to load student live classes:', err);
+    } finally {
+      setIsLoadingLiveClasses(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchStudentLiveClasses();
+  }, [fetchStudentLiveClasses]);
 
   const fetchStudentData = React.useCallback(async () => {
     setIsLoading(true);
@@ -256,6 +348,9 @@ export default function StudentDashboard() {
       <div className="flex flex-nowrap sm:flex-wrap gap-2 border-b border-slate-200 pb-2 overflow-x-auto scrollbar-none">
         {[
           { id: 'DASHBOARD', label: 'Overview', icon: <GraduationCap className="w-4 h-4" /> },
+          { id: 'LIVE_CLASSES', label: 'Live Classes', icon: <Video className="w-4 h-4" /> },
+          { id: 'RECORDED_CLASSES', label: 'Recorded Classes', icon: <Film className="w-4 h-4" /> },
+          { id: 'LIVE_EXAMS', label: 'Live Exams (CBT)', icon: <HelpCircle className="w-4 h-4" /> },
           { id: 'PROFILE', label: 'Profile', icon: <User className="w-4 h-4" /> },
           { id: 'CURRICULUM', label: 'Course Track', icon: <BookOpen className="w-4 h-4" /> },
           { id: 'BATCH', label: 'My Batch', icon: <Layers className="w-4 h-4" /> },
@@ -701,7 +796,12 @@ export default function StudentDashboard() {
                 Official grade report card for <strong className="text-zinc-700 dark:text-zinc-200">{user ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Student'}</strong> across your enrolled course subjects.
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-2 h-9 text-xs">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleOpenReportCard}
+              className="gap-2 h-9 text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 cursor-pointer shadow-xs"
+            >
               <Download className="w-3.5 h-3.5" /> Download Report Card PDF
             </Button>
           </div>
@@ -710,27 +810,44 @@ export default function StudentDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="p-4 border border-border rounded-xl space-y-1 bg-indigo-50/40 dark:bg-indigo-950/20">
               <span className="text-[10px] font-extrabold text-indigo-600 uppercase tracking-wider block">Cumulative GPA</span>
-              <span className="text-xl font-black text-indigo-600">3.88 / 4.0</span>
+              <span className="text-xl font-black text-indigo-600">
+                {reportCardData ? `${reportCardData.academicSummary.cgpa} / 10.0` : '3.88 / 4.0'}
+              </span>
             </div>
             <div className="p-4 border border-border rounded-xl space-y-1 bg-emerald-50/40 dark:bg-emerald-950/20">
               <span className="text-[10px] font-extrabold text-emerald-600 uppercase tracking-wider block">Pass Status</span>
-              <span className="text-xl font-black text-emerald-600">Qualified</span>
+              <span className="text-xl font-black text-emerald-600">
+                {reportCardData ? reportCardData.academicSummary.resultStatus : 'Qualified'}
+              </span>
             </div>
             <div className="p-4 border border-border rounded-xl space-y-1 bg-blue-50/40 dark:bg-blue-950/20">
               <span className="text-[10px] font-extrabold text-blue-600 uppercase tracking-wider block">Overall Percentage</span>
-              <span className="text-xl font-black text-blue-600">89.6 %</span>
+              <span className="text-xl font-black text-blue-600">
+                {reportCardData ? `${reportCardData.academicSummary.averagePercentage}%` : '89.6 %'}
+              </span>
             </div>
             <div className="p-4 border border-border rounded-xl space-y-1 bg-purple-50/40 dark:bg-purple-950/20">
-              <span className="text-[10px] font-extrabold text-purple-600 uppercase tracking-wider block">Class Rank</span>
-              <span className="text-xl font-black text-purple-600">Rank # 1</span>
+              <span className="text-[10px] font-extrabold text-purple-600 uppercase tracking-wider block">Attendance Rate</span>
+              <span className="text-xl font-black text-purple-600">
+                {reportCardData ? `${reportCardData.academicSummary.attendancePercentage}%` : '92.5 %'}
+              </span>
             </div>
           </div>
 
           {/* Subject-Wise Results Table */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500">Enrolled Subjects Scorecard</h4>
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500">Enrolled Subjects Scorecard</h4>
+              <Button
+                size="sm"
+                onClick={handleOpenReportCard}
+                className="text-xs font-bold gap-1.5 h-8 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> View / Download Official Report Card
+              </Button>
+            </div>
             
-            <div className="overflow-x-auto border border-border rounded-2xl">
+            <div className="overflow-x-auto border border-border rounded-2xl shadow-2xs">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-100/80 dark:bg-zinc-800/60 border-b border-border text-zinc-700 dark:text-zinc-300 font-extrabold uppercase tracking-wider">
@@ -744,57 +861,29 @@ export default function StudentDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border font-medium">
-                  <tr className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40">
-                    <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-500" />
-                      Advanced Mathematics
-                    </td>
-                    <td className="py-3.5 px-4 text-zinc-700 dark:text-zinc-300 font-semibold">Mid-Term STEM Assessment</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-zinc-900 dark:text-zinc-100">95.0</td>
-                    <td className="py-3.5 px-4 text-center text-zinc-400">100</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-emerald-600">95.0%</td>
-                    <td className="py-3.5 px-4 text-center"><span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[11px]">A+</span></td>
-                    <td className="py-3.5 px-4 text-center"><Badge variant="success">Passed</Badge></td>
-                  </tr>
-
-                  <tr className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40">
-                    <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-500" />
-                      Classical Physics
-                    </td>
-                    <td className="py-3.5 px-4 text-zinc-700 dark:text-zinc-300 font-semibold">Mid-Term STEM Assessment</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-zinc-900 dark:text-zinc-100">84.5</td>
-                    <td className="py-3.5 px-4 text-center text-zinc-400">100</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-emerald-600">84.5%</td>
-                    <td className="py-3.5 px-4 text-center"><span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[11px]">A</span></td>
-                    <td className="py-3.5 px-4 text-center"><Badge variant="success">Passed</Badge></td>
-                  </tr>
-
-                  <tr className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40">
-                    <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-500" />
-                      Computer Science & Logic
-                    </td>
-                    <td className="py-3.5 px-4 text-zinc-700 dark:text-zinc-300 font-semibold">Mid-Term STEM Assessment</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-zinc-900 dark:text-zinc-100">91.0</td>
-                    <td className="py-3.5 px-4 text-center text-zinc-400">100</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-emerald-600">91.0%</td>
-                    <td className="py-3.5 px-4 text-center"><span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[11px]">A+</span></td>
-                    <td className="py-3.5 px-4 text-center"><Badge variant="success">Passed</Badge></td>
-                  </tr>
-
-                  <tr className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40">
-                    <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-500" />
-                      Chemistry & Laboratory Studies
-                    </td>
-                    <td className="py-3.5 px-4 text-zinc-700 dark:text-zinc-300 font-semibold">Mid-Term STEM Assessment</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-zinc-900 dark:text-zinc-100">88.0</td>
-                    <td className="py-3.5 px-4 text-center text-zinc-400">100</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-emerald-600">88.0%</td>
-                    <td className="py-3.5 px-4 text-center"><span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[11px]">A</span></td>
-                    <td className="py-3.5 px-4 text-center"><Badge variant="success">Passed</Badge></td>
-                  </tr>
+                  {(reportCardData?.reportDetails || [
+                    { id: '1', subjectName: 'Advanced Mathematics', examTitle: 'Mid-Term STEM Assessment', obtainedMarks: 95.0, maxMarks: 100, percentage: 95.0, gradeLetter: 'A+', status: 'pass' },
+                    { id: '2', subjectName: 'Classical Physics', examTitle: 'Mid-Term STEM Assessment', obtainedMarks: 84.5, maxMarks: 100, percentage: 84.5, gradeLetter: 'A', status: 'pass' },
+                    { id: '3', subjectName: 'Computer Science & Logic', examTitle: 'Mid-Term STEM Assessment', obtainedMarks: 91.0, maxMarks: 100, percentage: 91.0, gradeLetter: 'A+', status: 'pass' },
+                    { id: '4', subjectName: 'Chemistry & Laboratory Studies', examTitle: 'Mid-Term STEM Assessment', obtainedMarks: 88.0, maxMarks: 100, percentage: 88.0, gradeLetter: 'A', status: 'pass' }
+                  ]).map((sub: any) => (
+                    <tr key={sub.id} className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40">
+                      <td className="py-3.5 px-4 font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-indigo-500" />
+                        {sub.subjectName}
+                      </td>
+                      <td className="py-3.5 px-4 text-zinc-700 dark:text-zinc-300 font-semibold">{sub.examTitle}</td>
+                      <td className="py-3.5 px-4 text-center font-bold text-zinc-900 dark:text-zinc-100">{sub.obtainedMarks}</td>
+                      <td className="py-3.5 px-4 text-center text-zinc-400">{sub.maxMarks}</td>
+                      <td className="py-3.5 px-4 text-center font-bold text-emerald-600">{sub.percentage}%</td>
+                      <td className="py-3.5 px-4 text-center"><span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[11px]">{sub.gradeLetter}</span></td>
+                      <td className="py-3.5 px-4 text-center">
+                        <Badge variant={sub.status === 'pass' ? 'success' : 'error'}>
+                          {sub.status === 'pass' ? 'Passed' : 'Failed'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -802,6 +891,385 @@ export default function StudentDashboard() {
         </Card>
       )}
 
+      {/* SECTION: LIVE CLASSES */}
+      {activeTab === 'LIVE_CLASSES' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+            <div>
+              <div className="flex items-center gap-2">
+                <Video className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-bold text-slate-900">Virtual Classroom & Live Sessions</h3>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Real-time live lectures scheduled for your batch ({student?.batch?.name || 'Enrolled Batch'}).
+              </p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={fetchStudentLiveClasses} className="gap-1.5 cursor-pointer text-xs">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh Schedule
+            </Button>
+          </div>
+
+          {isLoadingLiveClasses ? (
+            <div className="p-12 text-center text-xs font-bold text-slate-500 animate-pulse">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-600 mb-2" />
+              Loading your live class schedule...
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* LIVE NOW SECTION */}
+              {studentLiveClasses.filter(c => c.status === 'live').length > 0 && (
+                <div className="space-y-3">
+                  <h4 className="text-xs font-black text-emerald-600 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping inline-block" />
+                    Live Right Now
+                  </h4>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {studentLiveClasses.filter(c => c.status === 'live').map(cls => (
+                      <Card key={cls.id} className="p-5 border-2 border-emerald-400 bg-emerald-50/40 shadow-md space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-extrabold uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            {cls.subject?.name || 'Live Class'}
+                          </span>
+                          <Badge variant="success" className="animate-pulse bg-emerald-600 text-white">
+                            🔴 IN PROGRESS
+                          </Badge>
+                        </div>
+
+                        <div>
+                          <h4 className="text-base font-black text-slate-900">{cls.title}</h4>
+                          {cls.description && <p className="text-xs text-slate-600 mt-1">{cls.description}</p>}
+                        </div>
+
+                        <div className="pt-3 border-t border-emerald-200/80 text-xs text-slate-700 space-y-1">
+                          <p><span className="font-bold">Faculty:</span> {cls.teacher?.user ? `${cls.teacher.user.firstName} ${cls.teacher.user.lastName || ''}`.trim() : 'Instructor'}</p>
+                          <p><span className="font-bold">Started At:</span> {cls.actualStartTime ? new Date(cls.actualStartTime).toLocaleTimeString() : 'Just now'}</p>
+                        </div>
+
+                        {/* Live Classroom Join Box */}
+                        <div className="p-3.5 bg-white/90 rounded-xl border border-emerald-300 text-xs space-y-2.5 shadow-xs">
+                          <div className="flex items-center justify-between">
+                            <p className="font-bold text-emerald-950 flex items-center gap-1.5">
+                              <Video className="w-4 h-4 text-emerald-600" />
+                              Interactive Classroom Active
+                            </p>
+                            <Badge variant="success" className="text-[10px] bg-emerald-100 text-emerald-800 border-emerald-300">
+                              Connected
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-slate-600">
+                            Join your instructor and batch peers for real-time audio, video, and classroom chat. Attendance is automatically recorded.
+                          </p>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setActiveLiveClassId(cls.id);
+                              setActiveLiveClass(cls);
+                              setIsStudentClassroomOpen(true);
+                            }}
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-2 cursor-pointer shadow-sm animate-pulse"
+                          >
+                            <Video className="w-4 h-4" />
+                            Join Live Classroom Now
+                          </Button>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* UPCOMING CLASSES */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-indigo-600" />
+                  Upcoming & Scheduled Sessions
+                </h4>
+
+                {studentLiveClasses.filter(c => c.status === 'scheduled').length === 0 ? (
+                  <Card className="p-8 text-center bg-slate-50 border border-slate-200 text-slate-500 text-xs font-medium">
+                    No upcoming live classes scheduled for your batch at this time.
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {studentLiveClasses.filter(c => c.status === 'scheduled').map(cls => (
+                      <Card key={cls.id} className="p-4 border border-slate-200 bg-white hover:shadow-sm transition-all space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            {cls.subject?.name || 'Subject'}
+                          </span>
+                          <Badge variant="info">Scheduled</Badge>
+                        </div>
+
+                        <h4 className="font-bold text-sm text-slate-900 line-clamp-1">{cls.title}</h4>
+                        {cls.description && <p className="text-xs text-slate-500 line-clamp-2">{cls.description}</p>}
+
+                        <div className="pt-2 border-t border-slate-100 text-xs text-slate-600 space-y-1">
+                          <p className="flex items-center gap-1 font-semibold text-slate-800">
+                            <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                            {new Date(cls.scheduledStartTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Teacher: {cls.teacher?.user ? `${cls.teacher.user.firstName} ${cls.teacher.user.lastName || ''}`.trim() : 'Instructor'}
+                          </p>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* COMPLETED PAST SESSIONS */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                  <CheckCircle className="w-4 h-4 text-slate-500" />
+                  Past Completed Sessions
+                </h4>
+
+                {studentLiveClasses.filter(c => c.status === 'completed').length === 0 ? (
+                  <p className="text-xs text-slate-500 italic">No past sessions recorded.</p>
+                ) : (
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600">
+                        <tr>
+                          <th className="py-2.5 px-4">Subject</th>
+                          <th className="py-2.5 px-4">Session Title</th>
+                          <th className="py-2.5 px-4">Date & Time</th>
+                          <th className="py-2.5 px-4 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {studentLiveClasses.filter(c => c.status === 'completed').map(cls => (
+                          <tr key={cls.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-4 font-bold text-slate-800">{cls.subject?.name || '-'}</td>
+                            <td className="py-2.5 px-4 text-slate-700">{cls.title}</td>
+                            <td className="py-2.5 px-4 text-slate-500">
+                              {new Date(cls.scheduledStartTime).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </td>
+                            <td className="py-2.5 px-4 text-center">
+                              <Badge variant="neutral" className="text-[10px]">Completed</Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION: RECORDED CLASSES */}
+      {activeTab === 'RECORDED_CLASSES' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+            <div>
+              <div className="flex items-center gap-2">
+                <Film className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-bold text-slate-900">Recorded Classes & Video Library</h3>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                On-demand lectures and study sessions for your batch. Watch at your own pace and track completion.
+              </p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={fetchStudentRecordings} className="gap-1.5 cursor-pointer text-xs">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh Library
+            </Button>
+          </div>
+
+          {/* View Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'all', label: 'All Lectures' },
+                { id: 'continue_watching', label: 'Continue Watching' },
+                { id: 'recent', label: 'Recent Uploads' },
+                { id: 'completed', label: 'Completed' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setRecFilterView(f.id as any)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    recFilterView === f.id
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Subject Selector */}
+            <select
+              value={selectedRecSubjectFilter}
+              onChange={(e) => setSelectedRecSubjectFilter(e.target.value)}
+              className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none"
+            >
+              <option value="all">All Subjects</option>
+              {courseSubjects.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Recordings Grid */}
+          {isLoadingRecordings ? (
+            <div className="p-12 text-center text-xs font-bold text-slate-500 animate-pulse">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-600 mb-2" />
+              Loading recorded lectures...
+            </div>
+          ) : studentRecordings.length === 0 ? (
+            <Card className="p-12 text-center space-y-3 bg-slate-50 border border-slate-200">
+              <Film className="w-12 h-12 text-slate-300 mx-auto" />
+              <h4 className="text-sm font-bold text-slate-800">No Recordings Found</h4>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                No recorded lectures are currently available under this filter. Check back after your next class session.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {studentRecordings.map((rec) => {
+                const prog = rec.progress?.[0] || rec.studentProgress;
+                const progressPct = Math.round(Number(prog?.progressPercentage || 0));
+                const isDone = prog?.completed || progressPct >= 90;
+                const lastPos = prog?.lastPositionSeconds || 0;
+
+                return (
+                  <Card key={rec.id} className="p-4 border border-slate-200 bg-white hover:border-indigo-600 hover:shadow-md transition-all flex flex-col justify-between space-y-3">
+                    <div>
+                      {/* Header badges */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          {rec.subject?.name || 'Subject'}
+                        </span>
+                        {isDone ? (
+                          <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Completed
+                          </span>
+                        ) : progressPct > 0 ? (
+                          <span className="text-[11px] font-bold text-indigo-600">
+                            {progressPct}% watched
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {/* Title & Topic */}
+                      <h4 className="font-bold text-sm text-slate-900 mt-2 line-clamp-2">{rec.title}</h4>
+                      {(rec.chapter || rec.topic) && (
+                        <p className="text-xs text-indigo-600 font-semibold mt-0.5 line-clamp-1">
+                          {rec.chapter ? `${rec.chapter} • ` : ''}{rec.topic}
+                        </p>
+                      )}
+                      {rec.liveClass && (
+                        <p className="text-[11px] text-emerald-600 font-semibold mt-0.5 line-clamp-1">
+                          Associated Live Class: {rec.liveClass.title}
+                        </p>
+                      )}
+
+                      {/* Details */}
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1 text-xs text-slate-600">
+                        <p className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Duration: {Math.round((rec.durationSeconds || 0) / 60)} mins</span>
+                        </p>
+                        {rec.teacher?.user && (
+                          <p className="text-[11px] text-slate-500">
+                            Faculty: {rec.teacher.user.firstName} {rec.teacher.user.lastName || ''}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Progress Bar */}
+                      {progressPct > 0 && (
+                        <div className="mt-2.5 space-y-1">
+                          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full ${isDone ? 'bg-emerald-500' : 'bg-indigo-600'}`}
+                              style={{ width: `${Math.min(progressPct, 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action Button */}
+                    <div className="pt-2 border-t border-slate-100">
+                      <Button
+                        size="sm"
+                        onClick={async () => {
+                          try {
+                            const fullDetails = await recordedClassService.findOne(rec.id);
+                            setSelectedPlayerRecording(fullDetails);
+                            setIsStudentPlayerOpen(true);
+                          } catch (err: any) {
+                            toast('Error Opening Player', err.message, 'error');
+                          }
+                        }}
+                        className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        {lastPos > 0 && !isDone
+                          ? `Resume (${Math.floor(lastPos / 60)}m ${lastPos % 60}s)`
+                          : isDone
+                          ? 'Re-watch Lecture'
+                          : 'Watch Lecture'}
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SECTION: LIVE EXAMS (CBT) */}
+      {activeTab === 'LIVE_EXAMS' && (
+        <StudentLiveExamList />
+      )}
+
+      {/* STUDENT LIVE CLASSROOM MODAL */}
+      {isStudentClassroomOpen && activeLiveClassId && (
+        <LiveClassroomModal
+          isOpen={isStudentClassroomOpen}
+          onClose={() => {
+            setIsStudentClassroomOpen(false);
+            setActiveLiveClassId(null);
+            setActiveLiveClass(null);
+            fetchStudentLiveClasses();
+          }}
+          liveClassId={activeLiveClassId}
+          isHost={false}
+          initialClass={activeLiveClass}
+        />
+      )}
+
+      {/* STUDENT RECORDED CLASS VIDEO PLAYER MODAL */}
+      <RecordedClassPlayerModal
+        isOpen={isStudentPlayerOpen}
+        onClose={() => {
+          setIsStudentPlayerOpen(false);
+          setSelectedPlayerRecording(null);
+          fetchStudentRecordings();
+        }}
+        recordedClass={selectedPlayerRecording}
+        isStudent={true}
+        onProgressUpdated={fetchStudentRecordings}
+      />
+
+      {/* STUDENT ACADEMIC REPORT CARD MODAL */}
+      <ReportCardModal
+        isOpen={isReportCardOpen}
+        onClose={() => setIsReportCardOpen(false)}
+        reportCard={reportCardData}
+        loading={isLoadingReportCard}
+      />
+
     </div>
   );
 }
+

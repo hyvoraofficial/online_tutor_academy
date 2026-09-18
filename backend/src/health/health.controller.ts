@@ -8,7 +8,9 @@ export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Assert active server and database connectivity status' })
+  @ApiOperation({
+    summary: 'Assert active server and database connectivity status',
+  })
   async check() {
     try {
       // Direct raw query execution to assert database socket state

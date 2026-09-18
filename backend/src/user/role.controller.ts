@@ -1,8 +1,20 @@
-import { 
-  Controller, Get, Post, Body, Param, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateRoleDto } from './dto/create-role.dto';
@@ -26,7 +38,9 @@ export class RoleController {
 
   @Get()
   @RequirePermissions('settings:read')
-  @ApiOperation({ summary: 'List all custom and system roles available to tenant' })
+  @ApiOperation({
+    summary: 'List all custom and system roles available to tenant',
+  })
   async findAllRoles(@Req() req: any) {
     const data = await this.userService.findAllRoles(req.tenant.id);
     return {
@@ -56,9 +70,13 @@ export class RoleController {
   async assignPermissions(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: UpdateRolePermissionsDto
+    @Body() dto: UpdateRolePermissionsDto,
   ) {
-    const data = await this.userService.assignPermissions(req.tenant.id, id, dto.permissionCodes);
+    const data = await this.userService.assignPermissions(
+      req.tenant.id,
+      id,
+      dto.permissionCodes,
+    );
     return {
       success: true,
       data,

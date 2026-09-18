@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBranchDto } from './dto/update-branch.dto';
@@ -13,7 +17,9 @@ export class BranchService {
       where: { academyId, name: dto.name, deletedAt: null },
     });
     if (existingName) {
-      throw new ConflictException(`Branch with name "${dto.name}" already exists in this academy.`);
+      throw new ConflictException(
+        `Branch with name "${dto.name}" already exists in this academy.`,
+      );
     }
 
     // 2. Validate branch code uniqueness within the academy
@@ -21,7 +27,9 @@ export class BranchService {
       where: { academyId, code: dto.code, deletedAt: null },
     });
     if (existingCode) {
-      throw new ConflictException(`Branch with code "${dto.code}" already exists in this academy.`);
+      throw new ConflictException(
+        `Branch with code "${dto.code}" already exists in this academy.`,
+      );
     }
 
     return this.prisma.branch.create({
@@ -41,17 +49,27 @@ export class BranchService {
     });
   }
 
-  async findAll(academyId: string, search?: string, status?: string, page = 1, limit = 10) {
+  async findAll(
+    academyId: string,
+    search?: string,
+    status?: string,
+    page = 1,
+    limit = 10,
+  ) {
     const skip = (page - 1) * limit;
 
     let targetAcademyId = academyId;
     if (targetAcademyId === 'platform' || !targetAcademyId) {
-      const defaultAcademy = await this.prisma.academy.findFirst({ where: { deletedAt: null } });
+      const defaultAcademy = await this.prisma.academy.findFirst({
+        where: { deletedAt: null },
+      });
       if (defaultAcademy) targetAcademyId = defaultAcademy.id;
     }
 
     const where: any = {
-      ...(targetAcademyId && targetAcademyId !== 'platform' ? { academyId: targetAcademyId } : {}),
+      ...(targetAcademyId && targetAcademyId !== 'platform'
+        ? { academyId: targetAcademyId }
+        : {}),
       deletedAt: null,
     };
 
@@ -106,7 +124,9 @@ export class BranchService {
         where: { academyId, name: dto.name, deletedAt: null, NOT: { id } },
       });
       if (existingName) {
-        throw new ConflictException(`Branch with name "${dto.name}" already exists in this academy.`);
+        throw new ConflictException(
+          `Branch with name "${dto.name}" already exists in this academy.`,
+        );
       }
     }
 
@@ -115,7 +135,9 @@ export class BranchService {
         where: { academyId, code: dto.code, deletedAt: null, NOT: { id } },
       });
       if (existingCode) {
-        throw new ConflictException(`Branch with code "${dto.code}" already exists in this academy.`);
+        throw new ConflictException(
+          `Branch with code "${dto.code}" already exists in this academy.`,
+        );
       }
     }
 
@@ -151,7 +173,10 @@ export class BranchService {
         await tx.batch.deleteMany({ where: { branchId: id } });
         await tx.course.deleteMany({ where: { branchId: id } });
         await tx.branch.delete({ where: { id } });
-        return { success: true, message: 'Branch deleted permanently from database.' };
+        return {
+          success: true,
+          message: 'Branch deleted permanently from database.',
+        };
       });
     }
 
@@ -161,7 +186,7 @@ export class BranchService {
     });
     if (studentCount > 0) {
       throw new BadRequestException(
-        `Cannot archive branch "${branch.name}" because it contains ${studentCount} students.`
+        `Cannot archive branch "${branch.name}" because it contains ${studentCount} students.`,
       );
     }
 

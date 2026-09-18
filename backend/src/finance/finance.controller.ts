@@ -1,8 +1,24 @@
-import { 
-  Controller, Get, Post, Delete, Body, Param, Req, Query, UseGuards, Headers, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Req,
+  Query,
+  UseGuards,
+  Headers,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FinanceService } from './finance.service';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
@@ -30,7 +46,9 @@ export class FinanceController {
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard, JwtAuthGuard, RbacGuard)
   @RequirePermissions('fees:manage')
-  @ApiOperation({ summary: 'Create a new fee structure tuition charge (Admin only)' })
+  @ApiOperation({
+    summary: 'Create a new fee structure tuition charge (Admin only)',
+  })
   async createStructure(@Req() req: any, @Body() dto: CreateFeeStructureDto) {
     const data = await this.financeService.createStructure(req.tenant.id, dto);
     return {
@@ -98,8 +116,14 @@ export class FinanceController {
   @RequirePermissions('payments:read')
   @ApiOperation({ summary: 'List fee allocations matching student filter' })
   @ApiQuery({ name: 'studentId', required: false, description: 'Student UUID' })
-  async findAllAllocations(@Req() req: any, @Query('studentId') studentId?: string) {
-    const data = await this.financeService.findAllAllocations(req.tenant.id, studentId);
+  async findAllAllocations(
+    @Req() req: any,
+    @Query('studentId') studentId?: string,
+  ) {
+    const data = await this.financeService.findAllAllocations(
+      req.tenant.id,
+      studentId,
+    );
     return {
       success: true,
       data,
@@ -133,9 +157,17 @@ export class FinanceController {
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard, JwtAuthGuard, RbacGuard)
   @RequirePermissions('payments:create')
-  @ApiOperation({ summary: 'Initialize online payment gateway transaction session' })
-  async initializeTransaction(@Req() req: any, @Body() dto: InitializeTransactionDto) {
-    const data = await this.financeService.initializeTransaction(req.tenant.id, dto);
+  @ApiOperation({
+    summary: 'Initialize online payment gateway transaction session',
+  })
+  async initializeTransaction(
+    @Req() req: any,
+    @Body() dto: InitializeTransactionDto,
+  ) {
+    const data = await this.financeService.initializeTransaction(
+      req.tenant.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -148,18 +180,20 @@ export class FinanceController {
   @HttpCode(HttpStatus.OK)
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard)
-  @ApiOperation({ summary: 'Public endpoint processing Razorpay capture events webhooks' })
+  @ApiOperation({
+    summary: 'Public endpoint processing Razorpay capture events webhooks',
+  })
   async handleRazorpayWebhook(
     @Req() req: any,
     @Headers('x-razorpay-signature') signature: string,
-    @Body() rawBody: any
+    @Body() rawBody: any,
   ) {
     // Signature parsing is forwarded to verify service
     const data = await this.financeService.verifyWebhook(
       req.tenant.id,
       signature || 'test-signature-bypass',
       rawBody,
-      rawBody as RazorpayWebhookDto
+      rawBody as RazorpayWebhookDto,
     );
     return {
       success: true,
@@ -174,9 +208,15 @@ export class FinanceController {
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard, JwtAuthGuard, RbacGuard)
   @RequirePermissions('payments:create')
-  @ApiOperation({ summary: 'Record offline fee payments cheque/cash (Admin only)' })
+  @ApiOperation({
+    summary: 'Record offline fee payments cheque/cash (Admin only)',
+  })
   async recordOfflinePayment(@Req() req: any, @Body() dto: RecordPaymentDto) {
-    const data = await this.financeService.recordOfflinePayment(req.tenant.id, req.user.id, dto);
+    const data = await this.financeService.recordOfflinePayment(
+      req.tenant.id,
+      req.user.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -207,8 +247,14 @@ export class FinanceController {
   @RequirePermissions('payments:read')
   @ApiOperation({ summary: 'List payment history logs for specific student' })
   @ApiParam({ name: 'studentId', description: 'Student UUID' })
-  async getPaymentHistory(@Req() req: any, @Param('studentId') studentId: string) {
-    const data = await this.financeService.getPaymentHistory(req.tenant.id, studentId);
+  async getPaymentHistory(
+    @Req() req: any,
+    @Param('studentId') studentId: string,
+  ) {
+    const data = await this.financeService.getPaymentHistory(
+      req.tenant.id,
+      studentId,
+    );
     return {
       success: true,
       data,

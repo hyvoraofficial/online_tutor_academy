@@ -24,17 +24,20 @@ async function bootstrap() {
   const isProduction = process.env.NODE_ENV === 'production';
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,            // Strip undecorated properties from payloads
-      transform: true,            // Auto transform payload strings to types
+      whitelist: true, // Strip undecorated properties from payloads
+      transform: true, // Auto transform payload strings to types
       forbidNonWhitelisted: true, // Throw exception if undecorated properties exist
       disableErrorMessages: false, // Provide detailed validation logs
-    })
+    }),
   );
 
   // Production-safe CORS configuration
   const rawOrigins = process.env.CORS_ORIGINS || '';
   const configuredOrigins = rawOrigins
-    ? rawOrigins.split(',').map((o) => o.trim()).filter(Boolean)
+    ? rawOrigins
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean)
     : [];
 
   const defaultAllowedOrigins = [
@@ -52,7 +55,10 @@ async function bootstrap() {
   const allowedOriginsList = [...configuredOrigins, ...defaultAllowedOrigins];
 
   app.enableCors({
-    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
       // Allow requests with no origin (e.g. server-to-server, mobile native, curl)
       if (!origin) {
         return callback(null, true);
@@ -66,7 +72,9 @@ async function bootstrap() {
 
         if (cleanPattern.startsWith('*.')) {
           const rootDomain = cleanPattern.slice(2);
-          return cleanOrigin === rootDomain || cleanOrigin.endsWith(`.${rootDomain}`);
+          return (
+            cleanOrigin === rootDomain || cleanOrigin.endsWith(`.${rootDomain}`)
+          );
         }
 
         return cleanOrigin === cleanPattern;
@@ -97,7 +105,7 @@ async function bootstrap() {
     const config = new DocumentBuilder()
       .setTitle('HYVORA EduERP API')
       .setDescription(
-        'Enterprise REST API documentation for HYVORA EduERP multi-tenant ERP database portals.'
+        'Enterprise REST API documentation for HYVORA EduERP multi-tenant ERP database portals.',
       )
       .setVersion('1.0')
       .addBearerAuth()
@@ -110,7 +118,9 @@ async function bootstrap() {
 
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3002;
   await app.listen(port, '0.0.0.0');
-  console.log(`🚀 HYVORA EduERP Backend running in [${process.env.NODE_ENV || 'development'}] mode on port ${port}`);
+  console.log(
+    `🚀 HYVORA EduERP Backend running in [${process.env.NODE_ENV || 'development'}] mode on port ${port}`,
+  );
 }
 
 bootstrap();

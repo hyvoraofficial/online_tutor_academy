@@ -6,16 +6,23 @@ export enum EnrollmentStatus {
   ACTIVE = 'active',
   SUSPENDED = 'suspended',
   COMPLETED = 'completed',
-  WITHDRAWN = 'withdrawn'
+  WITHDRAWN = 'withdrawn',
 }
 
 export class AssignBatchDto {
-  @ApiProperty({ example: 'b1111111-1111-1111-1111-111111111111', description: 'Batch UUID' })
+  @ApiProperty({
+    example: 'b1111111-1111-1111-1111-111111111111',
+    description: 'Batch UUID',
+  })
   @IsString()
   @IsNotEmpty()
   batchId: string;
 
-  @ApiProperty({ example: 'Roll-54', description: 'Roll number of student in this batch', required: false })
+  @ApiProperty({
+    example: 'Roll-54',
+    description: 'Roll number of student in this batch',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   rollNumber?: string;

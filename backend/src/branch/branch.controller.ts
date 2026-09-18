@@ -1,8 +1,25 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Req, HttpStatus, HttpCode 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+  HttpStatus,
+  HttpCode,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiParam, ApiQuery, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiHeader,
+  ApiParam,
+  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { BranchService } from './branch.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
@@ -37,8 +54,16 @@ export class BranchController {
   @Get()
   @RequirePermissions('branches:read')
   @ApiOperation({ summary: 'List and search branches under tenant academy' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search term for branch name/code/city' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by status (active/inactive)' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for branch name/code/city',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status (active/inactive)',
+  })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 10 })
   @ApiResponse({ status: 200, description: 'Paginated list of branches' })
@@ -47,11 +72,17 @@ export class BranchController {
     @Query('search') search?: string,
     @Query('status') status?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
-    return this.branchService.findAll(req.tenant.id, search, status, pageNum, limitNum);
+    return this.branchService.findAll(
+      req.tenant.id,
+      search,
+      status,
+      pageNum,
+      limitNum,
+    );
   }
 
   @Get(':id')
@@ -73,7 +104,7 @@ export class BranchController {
   async update(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() dto: UpdateBranchDto
+    @Body() dto: UpdateBranchDto,
   ) {
     return this.branchService.update(req.tenant.id, id, dto);
   }
@@ -83,9 +114,9 @@ export class BranchController {
   @ApiOperation({ summary: 'Delete a branch permanently or soft delete' })
   @ApiParam({ name: 'id', description: 'Branch UUID ID' })
   async remove(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('id') id: string,
-    @Query('permanent') permanent?: string
+    @Query('permanent') permanent?: string,
   ) {
     const isPermanent = permanent === 'true' || permanent === '1';
     return this.branchService.remove(req.tenant.id, id, isPermanent);

@@ -21,6 +21,9 @@ import { AcademyModule } from './academy/academy.module';
 import { UserModule } from './user/user.module';
 import { BranchModule } from './branch/branch.module';
 import { EmailModule } from './email/email.module';
+import { LiveClassModule } from './live-class/live-class.module';
+import { RecordedClassModule } from './recorded-class/recorded-class.module';
+import { LiveExamModule } from './live-exam/live-exam.module';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
 import configuration from './config/configuration';
 
@@ -49,6 +52,9 @@ import configuration from './config/configuration';
     CmsModule,
     AnalyticsModule,
     MediaModule,
+    LiveClassModule,
+    RecordedClassModule,
+    LiveExamModule,
     HealthModule,
   ],
   controllers: [AppController],

@@ -22,7 +22,10 @@ export class SubmitContactDto {
   @IsNotEmpty()
   subject: string;
 
-  @ApiProperty({ example: 'Please send admission deadline dates details.', description: 'Brief message text' })
+  @ApiProperty({
+    example: 'Please send admission deadline dates details.',
+    description: 'Brief message text',
+  })
   @IsString()
   @IsNotEmpty()
   message: string;

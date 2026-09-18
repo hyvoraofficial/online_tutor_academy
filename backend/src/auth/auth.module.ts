@@ -14,9 +14,12 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('jwt.secret') || 'hyvora-default-secret-key-super-secure-2026',
+        secret:
+          configService.get<string>('jwt.secret') ||
+          'hyvora-default-secret-key-super-secure-2026',
         signOptions: {
-          expiresIn: (configService.get<string>('jwt.expiresIn') || '24h') as any,
+          expiresIn: (configService.get<string>('jwt.expiresIn') ||
+            '24h') as any,
         },
       }),
     }),

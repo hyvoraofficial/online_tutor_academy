@@ -1,8 +1,22 @@
-import { 
-  Controller, Get, Post, Patch, Delete, Body, Param, Req, UseGuards, HttpCode, HttpStatus 
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Req,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiParam, ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { NotificationService } from './notification.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
@@ -32,9 +46,14 @@ export class NotificationController {
   @Post('templates')
   @HttpCode(HttpStatus.CREATED)
   @RequirePermissions('settings:update')
-  @ApiOperation({ summary: 'Configure a new notification template (Admin only)' })
+  @ApiOperation({
+    summary: 'Configure a new notification template (Admin only)',
+  })
   async createTemplate(@Req() req: any, @Body() dto: CreateTemplateDto) {
-    const data = await this.notificationService.createTemplate(req.tenant.id, dto);
+    const data = await this.notificationService.createTemplate(
+      req.tenant.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -59,7 +78,10 @@ export class NotificationController {
   @ApiOperation({ summary: 'Delete a template configuration' })
   @ApiParam({ name: 'id', description: 'Template UUID' })
   async removeTemplate(@Req() req: any, @Param('id') id: string) {
-    const data = await this.notificationService.removeTemplate(req.tenant.id, id);
+    const data = await this.notificationService.removeTemplate(
+      req.tenant.id,
+      id,
+    );
     return {
       success: true,
       data,
@@ -89,7 +111,10 @@ export class NotificationController {
   @RequirePermissions('settings:update')
   @ApiOperation({ summary: 'Trigger a template-based notification dispatch' })
   async triggerTemplate(@Req() req: any, @Body() dto: TriggerTemplateDto) {
-    const data = await this.notificationService.triggerTemplate(req.tenant.id, dto);
+    const data = await this.notificationService.triggerTemplate(
+      req.tenant.id,
+      dto,
+    );
     return {
       success: true,
       data,
@@ -100,7 +125,10 @@ export class NotificationController {
   @Get('user')
   @ApiOperation({ summary: 'List active user in-app notifications' })
   async findUserNotifications(@Req() req: any) {
-    const data = await this.notificationService.findUserNotifications(req.tenant.id, req.user.id);
+    const data = await this.notificationService.findUserNotifications(
+      req.tenant.id,
+      req.user.id,
+    );
     return {
       success: true,
       data,
@@ -122,7 +150,9 @@ export class NotificationController {
 
   @Get('logs')
   @RequirePermissions('settings:read')
-  @ApiOperation({ summary: 'List system notifications dispatch history logs (Admin only)' })
+  @ApiOperation({
+    summary: 'List system notifications dispatch history logs (Admin only)',
+  })
   async getLogs(@Req() req: any) {
     const data = await this.notificationService.getLogs(req.tenant.id);
     return {

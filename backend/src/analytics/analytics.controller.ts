@@ -1,8 +1,9 @@
-import { 
-  Controller, Get, Query, Req, UseGuards 
-} from '@nestjs/common';
-import { 
-  ApiTags, ApiOperation, ApiHeader, ApiBearerAuth 
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiHeader,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AnalyticsService } from './analytics.service';
 import { AnalyticsQueryDto } from './dto/analytics-query.dto';
@@ -25,9 +26,14 @@ export class AnalyticsController {
 
   @Get('dashboard')
   @RequirePermissions('settings:read')
-  @ApiOperation({ summary: 'Get general dashboard summary stats counters (Admin/Staff)' })
+  @ApiOperation({
+    summary: 'Get general dashboard summary stats counters (Admin/Staff)',
+  })
   async getDashboardStats(@Req() req: any, @Query() query: AnalyticsQueryDto) {
-    const data = await this.analyticsService.getDashboardStats(req.tenant.id, query);
+    const data = await this.analyticsService.getDashboardStats(
+      req.tenant.id,
+      query,
+    );
     return {
       success: true,
       data,
@@ -37,7 +43,9 @@ export class AnalyticsController {
 
   @Get('students')
   @RequirePermissions('students:read')
-  @ApiOperation({ summary: 'Get student demographic distributions and growth statistics' })
+  @ApiOperation({
+    summary: 'Get student demographic distributions and growth statistics',
+  })
   async getStudentAnalytics(@Req() req: any) {
     const data = await this.analyticsService.getStudentAnalytics(req.tenant.id);
     return {
@@ -49,7 +57,9 @@ export class AnalyticsController {
 
   @Get('teachers')
   @RequirePermissions('teachers:read')
-  @ApiOperation({ summary: 'Get teacher leave request metrics and performance distributions' })
+  @ApiOperation({
+    summary: 'Get teacher leave request metrics and performance distributions',
+  })
   async getTeacherAnalytics(@Req() req: any) {
     const data = await this.analyticsService.getTeacherAnalytics(req.tenant.id);
     return {
@@ -61,7 +71,10 @@ export class AnalyticsController {
 
   @Get('revenue')
   @RequirePermissions('finance:read')
-  @ApiOperation({ summary: 'Get monthly tuition payments collection trends and summary methods' })
+  @ApiOperation({
+    summary:
+      'Get monthly tuition payments collection trends and summary methods',
+  })
   async getRevenueAnalytics(@Req() req: any) {
     const data = await this.analyticsService.getRevenueAnalytics(req.tenant.id);
     return {
@@ -73,9 +86,13 @@ export class AnalyticsController {
 
   @Get('attendance')
   @RequirePermissions('attendance:read')
-  @ApiOperation({ summary: 'Get batch attendance rankings and weekly presence rates charts' })
+  @ApiOperation({
+    summary: 'Get batch attendance rankings and weekly presence rates charts',
+  })
   async getAttendanceAnalytics(@Req() req: any) {
-    const data = await this.analyticsService.getAttendanceAnalytics(req.tenant.id);
+    const data = await this.analyticsService.getAttendanceAnalytics(
+      req.tenant.id,
+    );
     return {
       success: true,
       data,

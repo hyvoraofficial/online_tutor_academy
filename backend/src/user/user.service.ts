@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -15,7 +19,7 @@ export class UserService {
 
   async findAll(
     academyId: string,
-    filters: { search?: string; page?: number; limit?: number }
+    filters: { search?: string; page?: number; limit?: number },
   ) {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
@@ -126,7 +130,9 @@ export class UserService {
       where: { academyId, email: dto.email, deletedAt: null },
     });
     if (userExists) {
-      throw new BadRequestException(`Email "${dto.email}" is already registered.`);
+      throw new BadRequestException(
+        `Email "${dto.email}" is already registered.`,
+      );
     }
 
     // Lookup specified roles within academy space or globally
@@ -139,7 +145,9 @@ export class UserService {
     });
 
     if (roles.length !== dto.roleCodes.length) {
-      throw new BadRequestException('One or more of the specified role codes is invalid.');
+      throw new BadRequestException(
+        'One or more of the specified role codes is invalid.',
+      );
     }
 
     const hashedPassword = await bcrypt.hash(dto.password, 12);
@@ -247,7 +255,9 @@ export class UserService {
     });
 
     if (roles.length !== roleCodes.length) {
-      throw new BadRequestException('One or more of the specified role codes is invalid.');
+      throw new BadRequestException(
+        'One or more of the specified role codes is invalid.',
+      );
     }
 
     const now = new Date();
@@ -303,7 +313,9 @@ export class UserService {
     });
 
     if (roleExists) {
-      throw new BadRequestException(`Role with code "${dto.code}" is already defined in this Academy.`);
+      throw new BadRequestException(
+        `Role with code "${dto.code}" is already defined in this Academy.`,
+      );
     }
 
     return this.prisma.$transaction(async (tx: any) => {
@@ -325,7 +337,9 @@ export class UserService {
         });
 
         if (permissions.length !== dto.permissionCodes.length) {
-          throw new BadRequestException('One or more permission codes are invalid.');
+          throw new BadRequestException(
+            'One or more permission codes are invalid.',
+          );
         }
 
         const mappings = permissions.map((p: any) => ({
@@ -343,13 +357,19 @@ export class UserService {
     });
   }
 
-  async assignPermissions(academyId: string, roleId: string, permissionCodes: string[]) {
+  async assignPermissions(
+    academyId: string,
+    roleId: string,
+    permissionCodes: string[],
+  ) {
     const role = await this.prisma.role.findFirst({
       where: { id: roleId, academyId, deletedAt: null },
     });
 
     if (!role) {
-      throw new NotFoundException(`Role with ID "${roleId}" not found in this Academy.`);
+      throw new NotFoundException(
+        `Role with ID "${roleId}" not found in this Academy.`,
+      );
     }
 
     const permissions = await this.prisma.permission.findMany({
@@ -357,7 +377,9 @@ export class UserService {
     });
 
     if (permissions.length !== permissionCodes.length) {
-      throw new BadRequestException('One or more of the specified permission codes is invalid.');
+      throw new BadRequestException(
+        'One or more of the specified permission codes is invalid.',
+      );
     }
 
     const now = new Date();

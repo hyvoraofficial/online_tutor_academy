@@ -1,5 +1,8 @@
-import { 
-  CallHandler, ExecutionContext, Injectable, NestInterceptor 
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -11,8 +14,14 @@ export interface ResponseEnvelope<T> {
 }
 
 @Injectable()
-export class TransformInterceptor<T> implements NestInterceptor<T, ResponseEnvelope<T>> {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<ResponseEnvelope<T>> {
+export class TransformInterceptor<T> implements NestInterceptor<
+  T,
+  ResponseEnvelope<T>
+> {
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Observable<ResponseEnvelope<T>> {
     return next.handle().pipe(
       map((data) => {
         // If data is already in success-enveloped format, bypass rewriting
@@ -22,10 +31,10 @@ export class TransformInterceptor<T> implements NestInterceptor<T, ResponseEnvel
 
         return {
           success: true,
-          data: data === undefined || data === null ? {} as T : data,
+          data: data === undefined || data === null ? ({} as T) : data,
           message: 'Operation completed successfully.',
         };
-      })
+      }),
     );
   }
 }

@@ -124,25 +124,29 @@ export function StudentLiveExamList() {
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         <button
           onClick={() => setActiveSubTab('LIVE')}
-          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all ${
             activeSubTab === 'LIVE'
-              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 hover:text-slate-900'
           }`}
         >
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+          <span
+            className={`w-2 h-2 rounded-full ${
+              activeSubTab === 'LIVE' ? 'bg-white animate-ping' : 'bg-emerald-500 animate-ping'
+            }`}
+          />
           Live Now ({liveExams.length})
         </button>
 
         <button
           onClick={() => setActiveSubTab('UPCOMING')}
-          className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl transition-all ${
             activeSubTab === 'UPCOMING'
-              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 hover:text-slate-900'
           }`}
         >
           Upcoming ({upcomingExams.length})
@@ -150,10 +154,10 @@ export function StudentLiveExamList() {
 
         <button
           onClick={() => setActiveSubTab('COMPLETED')}
-          className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+          className={`px-4 py-2 text-sm font-bold rounded-xl transition-all ${
             activeSubTab === 'COMPLETED'
-              ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-md'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 hover:text-slate-900'
           }`}
         >
           Completed & Results ({completedExams.length})
@@ -181,12 +185,11 @@ export function StudentLiveExamList() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {displayedExams.map((exam) => {
             const hasActiveAttempt = !!exam.activeAttemptId;
-            const isCompleted = activeSubTab === 'COMPLETED';
 
             return (
               <Card
                 key={exam.id}
-                className="p-5 flex flex-col justify-between hover:shadow-md transition-shadow border-slate-200 dark:border-slate-800"
+                className="p-5 flex flex-col justify-between bg-white dark:bg-slate-900 shadow-sm hover:shadow-md transition-all border border-slate-200 dark:border-slate-800 rounded-2xl"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -198,42 +201,46 @@ export function StudentLiveExamList() {
                             ? 'neutral'
                             : 'primary'
                       }
+                      className="font-bold tracking-wide uppercase text-[11px]"
                     >
                       {exam.dynamicStatus}
                     </Badge>
 
-                    <span className="text-xs text-slate-400 flex items-center gap-1 font-mono">
-                      <Clock className="w-3.5 h-3.5" />
+                    <span className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 font-bold font-mono">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
                       {exam.durationMinutes} mins
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 leading-snug">
+                    <h3 className="font-extrabold text-base text-slate-950 dark:text-slate-50 leading-snug">
                       {exam.title}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-1">
                       {exam.course?.name} • {exam.subject?.name}
                     </p>
                   </div>
 
-                  <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg">
-                    <div className="flex justify-between">
-                      <span>Total Marks:</span>
-                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                  <div className="text-xs text-slate-700 dark:text-slate-200 space-y-1.5 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold text-slate-600 dark:text-slate-400">Total Marks:</span>
+                      <span className="font-bold text-slate-950 dark:text-slate-50">
                         {exam.totalMarks} (Pass: {exam.passingMarks})
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Questions:</span>
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold text-slate-600 dark:text-slate-400">Questions:</span>
+                      <span className="font-bold text-slate-950 dark:text-slate-50">
                         {exam.questionCount || 0} Questions
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Start Window:</span>
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
-                        {new Date(exam.startAt).toLocaleString()}
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold text-slate-600 dark:text-slate-400">Start Window:</span>
+                      <span className="font-bold text-slate-950 dark:text-slate-50">
+                        {new Date(exam.startAt).toLocaleString([], {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
                       </span>
                     </div>
                   </div>
@@ -243,7 +250,7 @@ export function StudentLiveExamList() {
                   {activeSubTab === 'LIVE' && (
                     <Button
                       variant="primary"
-                      className="w-full bg-emerald-600 hover:bg-emerald-700 font-semibold"
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 font-bold text-white shadow-sm"
                       onClick={() => handleStartExam(exam)}
                     >
                       <Play className="w-4 h-4 mr-1.5" />
@@ -252,16 +259,17 @@ export function StudentLiveExamList() {
                   )}
 
                   {activeSubTab === 'UPCOMING' && (
-                    <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5 w-full justify-center p-2 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                      <Calendar className="w-4 h-4 text-indigo-500" />
-                      Opens {new Date(exam.startAt).toLocaleDateString()}
+                    <div className="text-xs text-indigo-800 dark:text-indigo-200 font-bold flex items-center gap-2 w-full justify-center py-2.5 px-3 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 rounded-xl">
+                      <Calendar className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      Opens {new Date(exam.startAt).toLocaleDateString([], { dateStyle: 'medium' })}{' '}
+                      at {new Date(exam.startAt).toLocaleTimeString([], { timeStyle: 'short' })}
                     </div>
                   )}
 
                   {activeSubTab === 'COMPLETED' && (
                     <Button
                       variant="secondary"
-                      className="w-full"
+                      className="w-full font-bold"
                       onClick={() => handleViewResult(exam)}
                     >
                       <Eye className="w-4 h-4 mr-1.5" />

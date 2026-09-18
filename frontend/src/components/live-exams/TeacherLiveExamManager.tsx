@@ -156,7 +156,12 @@ export function TeacherLiveExamManager() {
         toast('Please select Course, Subject, and at least one Batch.', undefined, 'error');
         return;
       }
-      await liveExamService.create(examForm);
+      const payload = {
+        ...examForm,
+        startAt: examForm.startAt ? new Date(examForm.startAt).toISOString() : '',
+        endAt: examForm.endAt ? new Date(examForm.endAt).toISOString() : '',
+      };
+      await liveExamService.create(payload);
       toast('Live Exam created successfully!', undefined, 'success');
       setShowCreateExamModal(false);
       loadExams();

@@ -21,6 +21,7 @@ import {
   BookOpen,
   BarChart3,
   Trash2,
+  Edit,
   Award,
   ListOrdered,
   Search,
@@ -44,6 +45,7 @@ export function TeacherLiveExamManager() {
 
   // Modals
   const [showCreateExamModal, setShowCreateExamModal] = useState(false);
+  const [showEditExamModal, setShowEditExamModal] = useState(false);
   const [showCreateQuestionModal, setShowCreateQuestionModal] = useState(false);
   const [showManageQuestionsModal, setShowManageQuestionsModal] = useState(false);
   const [showAnalyticsModal, setShowAnalyticsModal] = useState(false);
@@ -73,6 +75,114 @@ export function TeacherLiveExamManager() {
     showResultAfterSubmit: true,
     showCorrectAnswersAfterExam: true,
   });
+
+  const resetExamForm = () => {
+    setExamForm({
+      title: '',
+      description: '',
+      courseId: '',
+      subjectId: '',
+      batchIds: [],
+      durationMinutes: 60,
+      passingMarks: 40,
+      negativeMarkingEnabled: false,
+      defaultNegativeMarks: 0.25,
+      startAt: '',
+      endAt: '',
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      allowQuestionReview: true,
+      maxAttempts: 1,
+      showResultAfterSubmit: true,
+      showCorrectAnswersAfterExam: true,
+    });
+  };
+
+  const formatDatetimeLocal = (isoString?: string | null) => {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    const year = d.getFullYear();
+    const month = pad(d.getMonth() + 1);
+    const day = pad(d.getDate());
+    const hours = pad(d.getHours());
+    const minutes = pad(d.getMinutes());
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const handleOpenCreateExam = () => {
+    resetExamForm();
+    setShowCreateExamModal(true);
+  };
+
+  const handleOpenEditExam = async (exam: LiveExam) => {
+    try {
+      const full = await liveExamService.findOne(exam.id);
+      setSelectedExam(full);
+      setExamForm({
+        title: full.title,
+        description: full.description || '',
+        courseId: full.courseId,
+        subjectId: full.subjectId,
+        batchIds: full.batches?.map((b) => b.batchId) || [],
+        durationMinutes: full.durationMinutes,
+        passingMarks: Number(full.passingMarks) || 40,
+        negativeMarkingEnabled: full.negativeMarkingEnabled || false,
+        defaultNegativeMarks: Number(full.defaultNegativeMarks) || 0.25,
+        startAt: formatDatetimeLocal(full.startAt),
+        endAt: formatDatetimeLocal(full.endAt),
+        shuffleQuestions: full.shuffleQuestions ?? true,
+        shuffleOptions: full.shuffleOptions ?? true,
+        allowQuestionReview: full.allowQuestionReview ?? true,
+        maxAttempts: full.maxAttempts ?? 1,
+        showResultAfterSubmit: full.showResultAfterSubmit ?? true,
+        showCorrectAnswersAfterExam: full.showCorrectAnswersAfterExam ?? true,
+      });
+      setShowEditExamModal(true);
+    } catch (err: any) {
+      toast(err.message || 'Failed to load exam details for editing.', undefined, 'error');
+    }
+  };
+
+  const handleUpdateExam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedExam) return;
+    try {
+      if (!examForm.courseId || !examForm.subjectId || examForm.batchIds.length === 0) {
+        toast('Please select Course, Subject, and at least one Batch.', undefined, 'error');
+        return;
+      }
+      const payload = {
+        ...examForm,
+        startAt: examForm.startAt ? new Date(examForm.startAt).toISOString() : '',
+        endAt: examForm.endAt ? new Date(examForm.endAt).toISOString() : '',
+      };
+      await liveExamService.update(selectedExam.id, payload);
+      toast('Live Exam updated successfully!', undefined, 'success');
+      setShowEditExamModal(false);
+      setSelectedExam(null);
+      loadExams();
+    } catch (err: any) {
+      toast(err.message || 'Failed to update live exam.', undefined, 'error');
+    }
+  };
+
+  const handleDeleteExam = async (examId: string, examTitle: string) => {
+    if (
+      window.confirm(
+        `Are you sure you want to delete the exam "${examTitle}"? This will remove the exam from the schedule.`,
+      )
+    ) {
+      try {
+        await liveExamService.remove(examId);
+        toast('Live exam deleted successfully.', undefined, 'info');
+        loadExams();
+      } catch (err: any) {
+        toast(err.message || 'Failed to delete live exam.', undefined, 'error');
+      }
+    }
+  };
 
   const [questionForm, setQuestionForm] = useState({
     courseId: '',
@@ -387,6 +497,24 @@ export function TeacherLiveExamManager() {
                       Publish
                     </Button>
                   )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenEditExam(exam)}
+                    title="Edit Live Exam"
+                    className="text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDeleteExam(exam.id, exam.title)}
+                    title="Delete Live Exam"
+                    className="text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800"
+                  >
+                    <Trash2 className="w-4 h-4 text-rose-500" />
+                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => handleOpenAnalytics(exam)}>
                     <BarChart3 className="w-4 h-4" />
                   </Button>
@@ -443,6 +571,7 @@ export function TeacherLiveExamManager() {
                   required
                   value={examForm.title}
                   onChange={(e) => setExamForm({ ...examForm, title: e.target.value })}
+                  placeholder="Exam title"
                 />
               </div>
 
@@ -535,7 +664,7 @@ export function TeacherLiveExamManager() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="font-semibold block mb-1">Start Window *</label>
+                  <label className="font-semibold block mb-1">Start Time *</label>
                   <Input
                     type="datetime-local"
                     required
@@ -544,7 +673,7 @@ export function TeacherLiveExamManager() {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">End Window *</label>
+                  <label className="font-semibold block mb-1">End Time *</label>
                   <Input
                     type="datetime-local"
                     required
@@ -565,6 +694,156 @@ export function TeacherLiveExamManager() {
                 </Button>
                 <Button type="submit" size="sm">
                   Save Exam
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* MODAL: EDIT EXAM */}
+      {showEditExamModal && selectedExam && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <Card className="max-w-xl w-full p-5 bg-white dark:bg-slate-900 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+              <h3 className="font-bold text-base">Edit Live Exam: {selectedExam.title}</h3>
+              <Badge variant={selectedExam.status === 'PUBLISHED' ? 'primary' : 'neutral'}>
+                {selectedExam.status}
+              </Badge>
+            </div>
+            <form onSubmit={handleUpdateExam} className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold block mb-1">Title *</label>
+                <Input
+                  required
+                  value={examForm.title}
+                  onChange={(e) => setExamForm({ ...examForm, title: e.target.value })}
+                  placeholder="Exam title"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1">Course *</label>
+                  <select
+                    required
+                    value={examForm.courseId}
+                    onChange={(e) => setExamForm({ ...examForm, courseId: e.target.value })}
+                    className="w-full p-2 border rounded-lg bg-white dark:bg-slate-800"
+                  >
+                    <option value="">Select Course</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Subject *</label>
+                  <select
+                    required
+                    value={examForm.subjectId}
+                    onChange={(e) => setExamForm({ ...examForm, subjectId: e.target.value })}
+                    className="w-full p-2 border rounded-lg bg-white dark:bg-slate-800"
+                  >
+                    <option value="">Select Subject</option>
+                    {subjects
+                      .filter((s) => !examForm.courseId || s.courseId === examForm.courseId)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">Batches *</label>
+                <div className="grid grid-cols-2 gap-1 border p-2 rounded max-h-24 overflow-y-auto">
+                  {batches
+                    .filter((b) => !examForm.courseId || b.courseId === examForm.courseId)
+                    .map((b) => (
+                      <label key={b.id} className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={examForm.batchIds.includes(b.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setExamForm({ ...examForm, batchIds: [...examForm.batchIds, b.id] });
+                            } else {
+                              setExamForm({
+                                ...examForm,
+                                batchIds: examForm.batchIds.filter((id) => id !== b.id),
+                              });
+                            }
+                          }}
+                        />
+                        <span>{b.name}</span>
+                      </label>
+                    ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1">Duration (Mins)</label>
+                  <Input
+                    type="number"
+                    value={examForm.durationMinutes}
+                    onChange={(e) =>
+                      setExamForm({ ...examForm, durationMinutes: Number(e.target.value) })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Passing Marks</label>
+                  <Input
+                    type="number"
+                    value={examForm.passingMarks}
+                    onChange={(e) =>
+                      setExamForm({ ...examForm, passingMarks: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1">Start Time *</label>
+                  <Input
+                    type="datetime-local"
+                    required
+                    value={examForm.startAt}
+                    onChange={(e) => setExamForm({ ...examForm, startAt: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">End Time *</label>
+                  <Input
+                    type="datetime-local"
+                    required
+                    value={examForm.endAt}
+                    onChange={(e) => setExamForm({ ...examForm, endAt: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setShowEditExamModal(false);
+                    setSelectedExam(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm">
+                  Update Exam
                 </Button>
               </div>
             </form>

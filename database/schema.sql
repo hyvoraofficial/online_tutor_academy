@@ -832,3 +832,34 @@ CREATE TRIGGER update_dashboard_cache_updated_at BEFORE UPDATE ON dashboard_cach
 -- Indexes for performance
 CREATE INDEX idx_dashboard_cache_lookup ON dashboard_cache(academy_id, metric_key) WHERE deleted_at IS NULL;
 CREATE INDEX idx_dashboard_cache_expiry ON dashboard_cache(cached_until) WHERE deleted_at IS NULL;
+
+-- ============================================================================
+-- Row Level Security (RLS) & Default Privileges
+-- ============================================================================
+ALTER TABLE public.live_classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_class_attendances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.recorded_classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.recorded_class_resources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.recorded_class_progress ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.question_bank_questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_exams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_exam_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_exam_questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_exam_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_exam_answers ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.live_classes FROM anon, authenticated;
+REVOKE ALL ON TABLE public.live_class_attendances FROM anon, authenticated;
+REVOKE ALL ON TABLE public.recorded_classes FROM anon, authenticated;
+REVOKE ALL ON TABLE public.recorded_class_resources FROM anon, authenticated;
+REVOKE ALL ON TABLE public.recorded_class_progress FROM anon, authenticated;
+REVOKE ALL ON TABLE public.question_bank_questions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.live_exams FROM anon, authenticated;
+REVOKE ALL ON TABLE public.live_exam_batches FROM anon, authenticated;
+REVOKE ALL ON TABLE public.live_exam_questions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.live_exam_attempts FROM anon, authenticated;
+REVOKE ALL ON TABLE public.live_exam_answers FROM anon, authenticated;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+

@@ -25,6 +25,7 @@ import { LiveClassModule } from './live-class/live-class.module';
 import { RecordedClassModule } from './recorded-class/recorded-class.module';
 import { LiveExamModule } from './live-exam/live-exam.module';
 import { LoggingMiddleware } from './common/middleware/logging.middleware';
+import { RateLimitMiddleware } from './common/middleware/rate-limit.middleware';
 import configuration from './config/configuration';
 
 @Module({
@@ -62,7 +63,7 @@ import configuration from './config/configuration';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    // Bind application-wide logging middleware monitors
-    consumer.apply(LoggingMiddleware).forRoutes('*');
+    // Bind application-wide logging and rate-limiting middleware
+    consumer.apply(LoggingMiddleware, RateLimitMiddleware).forRoutes('*');
   }
 }

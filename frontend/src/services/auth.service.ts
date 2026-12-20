@@ -1,32 +1,12 @@
 import { UserRole } from '@/config/roles';
 import { UserSession } from '@/store/useAuthStore';
-import { API_BASE_URL } from '@/config/api.config';
+import { API_BASE_URL, getSubdomain, setAuthCookie, clearAuthStorage, apiFetch } from '@/config/api.config';
 
 export interface LoginResponse {
   user: UserSession & { isDefaultPassword?: boolean };
   role: UserRole;
   token: string;
   refreshToken: string;
-}
-
-function getSubdomain(): string {
-  if (typeof window === 'undefined') return 'hyvora';
-  const hostname = window.location.hostname;
-  const parts = hostname.split('.');
-  if (hostname.includes('localhost') || hostname.includes('127.0.0.1')) {
-    if (parts.length > 1 && !parts[0].startsWith('localhost')) {
-      return parts[0];
-    }
-  } else if (hostname.includes('vercel.app') || hostname.includes('onrender.com')) {
-    if (parts.length > 3) {
-      return parts[0];
-    }
-  } else {
-    if (parts.length > 2) {
-      return parts[0];
-    }
-  }
-  return 'hyvora'; // Default fallback
 }
 
 export const authService = {
@@ -40,9 +20,11 @@ export const authService = {
 
       response = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'X-Academy-Subdomain': subdomain,
+          'X-Requested-With': 'XMLHttpRequest',
         },
         body: JSON.stringify({ email, password, role }),
         signal: controller.signal,
@@ -68,8 +50,8 @@ export const authService = {
 
     const { tokens, user } = body.data;
 
-    // Save auth token in browser cookies and localStorage for middleware and API verification
-    document.cookie = `mock-auth-token=${tokens.accessToken}; path=/; max-age=604800; SameSite=Lax`;
+    // Save auth token in browser cookies (Secure over HTTPS) and localStorage for middleware and API verification
+    setAuthCookie(tokens.accessToken, 604800);
     try {
       localStorage.setItem('auth-token', tokens.accessToken);
     } catch (e) {}
@@ -89,20 +71,33 @@ export const authService = {
     };
   },
 
+  me: async (): Promise<(UserSession & { role: UserRole; isDefaultPassword?: boolean }) | null> => {
+    try {
+      const response = await apiFetch('/auth/me', { method: 'GET' });
+      if (!response.ok) return null;
+      const body = await response.json();
+      if (!body?.success || !body?.data?.id) return null;
+      return body.data;
+    } catch {
+      return null;
+    }
+  },
+
   logout: async (token: string): Promise<void> => {
     try {
       await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
-          'Authorization': `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'X-Academy-Subdomain': getSubdomain(),
+          'X-Requested-With': 'XMLHttpRequest',
         },
       });
     } catch (err) {
       console.error('Logout request failed:', err);
     } finally {
-      // Clear cookie session
-      document.cookie = 'mock-auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+      clearAuthStorage();
     }
   },
 };

@@ -50,7 +50,12 @@ export class CmsService {
 
   async findOnePage(academyId: string, slug: string) {
     const page = await this.prisma.websitePage.findFirst({
-      where: { academyId, slug: slug.toLowerCase(), deletedAt: null },
+      where: {
+        academyId,
+        slug: slug.toLowerCase(),
+        status: 'published',
+        deletedAt: null,
+      },
     });
 
     if (!page) {
@@ -122,6 +127,7 @@ export class CmsService {
     return this.prisma.contactEnquiry.findMany({
       where: { academyId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
+      take: 200,
     });
   }
 
@@ -185,8 +191,125 @@ export class CmsService {
   async getAdmissionEnquiries(academyId: string) {
     return this.prisma.admissionEnquiry.findMany({
       where: { academyId, deletedAt: null },
-      include: { course: true },
+      include: { course: { select: { id: true, name: true, code: true } } },
       orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+  }
+
+  // ==========================================
+  // GALLERY ALBUMS CRUD (TENANT-ISOLATED)
+  // ==========================================
+
+  async findGalleryAlbums(academyId: string) {
+    return this.prisma.galleryAlbum.findMany({
+      where: { academyId, deletedAt: null },
+      include: {
+        images: {
+          where: { deletedAt: null },
+          orderBy: { displayOrder: 'asc' },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async createGalleryAlbum(
+    academyId: string,
+    dto: {
+      title: string;
+      description?: string;
+      coverImageId?: string;
+      isPublic?: boolean;
+    },
+  ) {
+    if (dto.coverImageId) {
+      const asset = await this.prisma.mediaFile.findFirst({
+        where: { id: dto.coverImageId, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!asset) {
+        throw new BadRequestException(
+          'Cover image media file does not exist in this academy.',
+        );
+      }
+    }
+
+    return this.prisma.galleryAlbum.create({
+      data: {
+        academyId,
+        title: dto.title.trim(),
+        description: dto.description?.trim() || null,
+        coverImageId: dto.coverImageId || null,
+        isPublic: dto.isPublic !== undefined ? dto.isPublic : true,
+      },
+    });
+  }
+
+  async updateGalleryAlbum(
+    academyId: string,
+    id: string,
+    dto: {
+      title?: string;
+      description?: string;
+      coverImageId?: string;
+      isPublic?: boolean;
+    },
+  ) {
+    const album = await this.prisma.galleryAlbum.findFirst({
+      where: { id, academyId, deletedAt: null },
+    });
+    if (!album) {
+      throw new NotFoundException('Gallery album not found.');
+    }
+
+    if (dto.coverImageId) {
+      const asset = await this.prisma.mediaFile.findFirst({
+        where: { id: dto.coverImageId, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!asset) {
+        throw new BadRequestException(
+          'Cover image media file does not exist in this academy.',
+        );
+      }
+    }
+
+    return this.prisma.galleryAlbum.update({
+      where: { id },
+      data: {
+        ...(dto.title !== undefined && { title: dto.title.trim() }),
+        ...(dto.description !== undefined && {
+          description: dto.description.trim() || null,
+        }),
+        ...(dto.coverImageId !== undefined && {
+          coverImageId: dto.coverImageId || null,
+        }),
+        ...(dto.isPublic !== undefined && { isPublic: dto.isPublic }),
+      },
+    });
+  }
+
+  async removeGalleryAlbum(academyId: string, id: string) {
+    const album = await this.prisma.galleryAlbum.findFirst({
+      where: { id, academyId, deletedAt: null },
+    });
+    if (!album) {
+      throw new NotFoundException('Gallery album not found.');
+    }
+
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.galleryImage.updateMany({
+        where: { albumId: id, academyId, deletedAt: null },
+        data: { deletedAt: now },
+      });
+      await tx.galleryAlbum.update({
+        where: { id },
+        data: { deletedAt: now },
+      });
+      return { id, deleted: true };
     });
   }
 }

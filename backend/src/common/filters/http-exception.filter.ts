@@ -45,9 +45,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
         errorDetails = responseBody.message;
       }
     } else if (exception instanceof Error) {
-      errorMessage = exception.message;
+      const isProduction = process.env.NODE_ENV === 'production';
+      errorMessage = isProduction
+        ? 'An unexpected server error occurred.'
+        : exception.message;
       this.logger.error(
-        `Unhanded Error: ${exception.message}`,
+        `Unhandled Error: ${exception.message}`,
         exception.stack,
       );
     }

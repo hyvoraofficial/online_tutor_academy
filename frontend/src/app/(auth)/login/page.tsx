@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { authService } from '@/services/auth.service';
+import { setAuthCookie } from '@/config/api.config';
 import { ROLES, UserRole } from '@/config/roles';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -89,8 +90,8 @@ function LoginFormContent() {
     try {
       const res = await authService.login(email, password, selectedRole);
       
-      // 1. Synchronously set document cookie so Next.js middleware receives token on HTTP request
-      document.cookie = `mock-auth-token=${res.token}; path=/; max-age=604800; SameSite=Lax`;
+      // 1. Synchronously set document cookie (with Secure flag over HTTPS)
+      setAuthCookie(res.token, 604800);
       
       // 2. Save session in localStorage and sessionStorage
       localStorage.setItem('auth-user', JSON.stringify(res.user));
@@ -110,9 +111,16 @@ function LoginFormContent() {
       login(res.user, res.role, res.token);
       toast(`Authentication Successful`, `Welcome back, ${res.user.firstName}!`, 'success');
       
-      // 3. Resolve destination portal URL and redirect
-      let destination = ROLES[res.role].landingPath;
-      if (returnUrl && returnUrl.startsWith('/') && returnUrl !== '/login') {
+      // 3. Safely validate destination URL to prevent open redirects and cross-portal redirects
+      const landingPath = ROLES[res.role].landingPath;
+      let destination = landingPath;
+      const isSafeRelativePath =
+        returnUrl &&
+        returnUrl.startsWith('/') &&
+        !returnUrl.startsWith('//') &&
+        !returnUrl.includes('\\') &&
+        returnUrl !== '/login';
+      if (isSafeRelativePath && returnUrl.startsWith(landingPath)) {
         destination = returnUrl;
       }
       

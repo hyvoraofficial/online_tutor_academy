@@ -233,13 +233,14 @@ export class LiveClassService {
         return { items: [], meta: { total: 0, page, limit, totalPages: 0 } };
       }
       where.batchId = student.batchId;
-    } else if (user.role === 'TEACHER' && !query.teacherId) {
+    } else if (user.role === 'TEACHER') {
       const teacher = await this.prisma.teacher.findFirst({
         where: { userId: user.id, academyId, deletedAt: null },
       });
-      if (teacher) {
-        where.teacherId = teacher.id;
+      if (!teacher) {
+        return { items: [], meta: { total: 0, page, limit, totalPages: 0 } };
       }
+      where.teacherId = teacher.id;
     }
 
     // Apply explicit query filters
@@ -394,7 +395,7 @@ export class LiveClassService {
       );
     }
 
-    // Student batch boundary check
+    // Student batch boundary check & strip sensitive host/attendance fields
     if (user.role === 'STUDENT') {
       const student = await this.prisma.student.findFirst({
         where: { userId: user.id, academyId, deletedAt: null },
@@ -404,6 +405,8 @@ export class LiveClassService {
           'You do not have permission to view classes for this Batch.',
         );
       }
+      const { attendances, hostUrl, meetingPassword, ...safeLiveClass } = liveClass;
+      return safeLiveClass;
     }
 
     return liveClass;
@@ -917,10 +920,27 @@ export class LiveClassService {
   }
 
   async getAttendanceReport(academyId: string, user: any, classId: string) {
+    if (user.role === 'STUDENT') {
+      throw new ForbiddenException(
+        'Students are not authorized to view live class attendance reports.',
+      );
+    }
+
     const liveClass = await this.prisma.liveClass.findFirst({
       where: { id: classId, academyId, deletedAt: null },
     });
     if (!liveClass) throw new NotFoundException('Live class not found.');
+
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { userId: user.id, academyId, deletedAt: null },
+      });
+      if (!teacher || liveClass.teacherId !== teacher.id) {
+        throw new ForbiddenException(
+          'You are not authorized to view attendance for another teacher\'s class.',
+        );
+      }
+    }
 
     return this.prisma.liveClassAttendance.findMany({
       where: { liveClassId: classId, academyId, deletedAt: null },

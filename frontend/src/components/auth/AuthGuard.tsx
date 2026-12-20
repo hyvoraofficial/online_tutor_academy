@@ -7,7 +7,8 @@ import { UserRole, ROLES } from '@/config/roles';
 import { ShieldAlert, Lock, ArrowRight, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { getAuthToken } from '@/config/api.config';
+import { getAuthToken, clearAuthStorage } from '@/config/api.config';
+import { authService } from '@/services/auth.service';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -23,32 +24,61 @@ export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
   const [isAuthorized, setIsAuthorized] = React.useState(false);
 
   React.useEffect(() => {
-    // 1. Check if token exists in store, localStorage, or cookies
-    const currentToken = token || getAuthToken() || (typeof window !== 'undefined' ? localStorage.getItem('auth-token') : null);
-    const storedUser = typeof window !== 'undefined' ? localStorage.getItem('auth-user') : null;
-    const storedRole = (typeof window !== 'undefined' ? localStorage.getItem('auth-role') : null) as UserRole | null;
+    let cancelled = false;
 
-    if (!currentToken || !storedUser) {
-      // Unauthenticated -> redirect to login immediately
-      setIsAuthorized(false);
-      setIsChecking(false);
-      router.replace(`/login?returnUrl=${encodeURIComponent(pathname)}`);
-      return;
-    }
+    const verifySession = async () => {
+      // 1. Check for existing session hints in store/storage/cookies
+      const currentToken =
+        token ||
+        getAuthToken() ||
+        (typeof window !== 'undefined'
+          ? sessionStorage.getItem('auth-token') || localStorage.getItem('auth-token')
+          : null);
+      const storedUser =
+        typeof window !== 'undefined'
+          ? sessionStorage.getItem('auth-user') || localStorage.getItem('auth-user')
+          : null;
 
-    // 2. Check Role permissions if restricted
-    if (allowedRoles && allowedRoles.length > 0) {
-      const activeRole = storedRole || role;
-      if (!activeRole || !allowedRoles.includes(activeRole)) {
-        setIsAuthorized(false);
-        setIsChecking(false);
+      if (!currentToken && !storedUser) {
+        if (!cancelled) {
+          setIsAuthorized(false);
+          setIsChecking(false);
+          router.replace(`/login?returnUrl=${encodeURIComponent(pathname)}`);
+        }
         return;
       }
-    }
 
-    setIsAuthorized(true);
-    setIsChecking(false);
-  }, [pathname, token, user, role, allowedRoles, router]);
+      // 2. Verify session and role with backend /auth/me (auto-refreshes via HttpOnly cookie on 401)
+      const verified = await authService.me();
+      if (cancelled) return;
+
+      if (!verified) {
+        logout();
+        clearAuthStorage();
+        setIsAuthorized(false);
+        setIsChecking(false);
+        router.replace(`/login?returnUrl=${encodeURIComponent(pathname)}`);
+        return;
+      }
+
+      // 3. Enforce role check strictly against server-verified role
+      if (allowedRoles && allowedRoles.length > 0) {
+        if (!verified.role || !allowedRoles.includes(verified.role)) {
+          setIsAuthorized(false);
+          setIsChecking(false);
+          return;
+        }
+      }
+
+      setIsAuthorized(true);
+      setIsChecking(false);
+    };
+
+    verifySession();
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, token, allowedRoles, router, logout]);
 
   // Loading state while checking auth
   if (isChecking) {
@@ -110,12 +140,13 @@ export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
             )}
             <Button
               variant="outline"
-              onClick={() => {
+              onClick={async () => {
+                const activeTok = token || getAuthToken();
+                if (activeTok) {
+                  await authService.logout(activeTok).catch(() => {});
+                }
                 logout();
-                localStorage.removeItem('auth-user');
-                localStorage.removeItem('auth-role');
-                localStorage.removeItem('auth-token');
-                document.cookie = 'mock-auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+                clearAuthStorage();
                 router.push('/login');
               }}
               className="w-full h-10 gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 cursor-pointer font-bold border-rose-200"

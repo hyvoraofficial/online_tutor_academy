@@ -1,43 +1,4 @@
-import { API_BASE_URL } from '@/config/api.config';
-
-function getAuthToken(): string {
-  if (typeof window === 'undefined') return '';
-  const nameEQ = 'mock-auth-token=';
-  const ca = document.cookie.split(';');
-  for (let i = 0; i < ca.length; i++) {
-    let c = ca[i].trim();
-    if (c.indexOf(nameEQ) === 0) {
-      const val = c.substring(nameEQ.length, c.length);
-      if (val && val !== 'null' && val !== 'undefined') return val;
-    }
-  }
-  const localToken = localStorage.getItem('auth-token');
-  if (localToken && localToken !== 'null' && localToken !== 'undefined') return localToken;
-  try {
-    const authUserStr = localStorage.getItem('auth-user');
-    if (authUserStr) {
-      const parsed = JSON.parse(authUserStr);
-      if (parsed.token) return parsed.token;
-    }
-  } catch (e) {}
-  return '';
-}
-
-function getSubdomain(): string {
-  if (typeof window === 'undefined') return 'hyvora';
-  const hostname = window.location.hostname;
-  const parts = hostname.split('.');
-  if (hostname.includes('localhost') || hostname.includes('127.0.0.1')) {
-    if (parts.length > 1 && !parts[0].startsWith('localhost')) {
-      return parts[0];
-    }
-  } else {
-    if (parts.length > 2) {
-      return parts[0];
-    }
-  }
-  return 'hyvora';
-}
+import { API_BASE_URL, getAuthToken, getSubdomain } from '@/config/api.config';
 
 export interface AssignmentItem {
   id: string;

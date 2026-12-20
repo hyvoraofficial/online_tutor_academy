@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { safeExternalUrl } from '@/config/api.config';
 import { 
   Users, BookOpen, Clock, Award, ClipboardList, Layers, User, Bell, FileText, CheckCircle, XCircle, Calendar, RefreshCw, Plus, Link, Video, File, Book, Trash2, VideoIcon, FileSpreadsheet, UploadCloud, Presentation, FileCode, Image as ImageIcon, X, Play, CheckCircle2, Film, Radio, HelpCircle, Info, Download
 } from 'lucide-react';
@@ -242,28 +243,8 @@ export default function TeacherDashboard() {
       setBranches(resBranches.branches || []);
     } catch (err: any) {
       console.error('Failed to load teacher profile:', err);
-      const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('auth-user') : null;
-      let storedUser: any = null;
-      try {
-        if (storedUserStr) storedUser = JSON.parse(storedUserStr);
-      } catch (e) {}
-
-      setTeacher({
-        id: storedUser?.id || '',
-        employeeNumber: storedUser?.id ? `TCH-${storedUser.id.substring(0, 6).toUpperCase()}` : 'TCH-001',
-        designation: 'Faculty',
-        qualification: 'Not specified',
-        joiningDate: null,
-        status: 'active',
-        user: {
-          firstName: storedUser?.firstName || 'Faculty',
-          lastName: storedUser?.lastName || 'Member',
-          email: storedUser?.email || '',
-          phone: storedUser?.phone || '',
-        },
-        teacherSubjects: [],
-        schedules: [],
-      });
+      setTeacher(null);
+      toast('Profile Unavailable', 'Unable to load your faculty profile. Please contact your administrator.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -1117,8 +1098,8 @@ export default function TeacherDashboard() {
 
                 <div className="flex justify-between items-center pt-2 border-t border-border/80">
                   <Badge variant="neutral" className="text-[10px] uppercase font-mono">{mat.materialType}</Badge>
-                  {mat.url && (
-                    <a href={mat.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary font-bold hover:underline flex items-center gap-1">
+                  {safeExternalUrl(mat.url) && (
+                    <a href={safeExternalUrl(mat.url)!} target="_blank" rel="noopener noreferrer" className="text-xs text-primary font-bold hover:underline flex items-center gap-1">
                       Open Resource
                     </a>
                   )}

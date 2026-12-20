@@ -3,8 +3,10 @@ import {
   IsNotEmpty,
   IsString,
   IsNumber,
+  IsPositive,
   IsEnum,
   IsOptional,
+  MaxLength,
 } from 'class-validator';
 
 export enum FeeFrequency {
@@ -36,6 +38,7 @@ export class CreateFeeStructureDto {
 
   @ApiProperty({ example: 120000.0, description: 'Syllabus price amount' })
   @IsNumber()
+  @IsPositive()
   @IsNotEmpty()
   amount: number;
 

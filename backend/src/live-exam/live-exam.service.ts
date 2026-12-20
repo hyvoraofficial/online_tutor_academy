@@ -491,19 +491,20 @@ export class LiveExamService {
       };
     } else if (user.role === 'TEACHER') {
       const teacher = await this.getTeacherProfile(academyId, user.id);
-      if (teacher) {
-        // Teacher can see exams they created or assigned to their subjects
-        const assignments = await this.prisma.teacherSubject.findMany({
-          where: { academyId, teacherId: teacher.id, deletedAt: null },
-          select: { courseId: true, subjectId: true },
-        });
-
-        const orConditions: Prisma.LiveExamWhereInput[] = [{ teacherId: teacher.id }];
-        for (const a of assignments) {
-          orConditions.push({ courseId: a.courseId, subjectId: a.subjectId });
-        }
-        where.OR = orConditions;
+      if (!teacher) {
+        return { data: [], meta: { total: 0, page, limit, totalPages: 0 } };
       }
+      // Teacher can see exams they created or assigned to their subjects
+      const assignments = await this.prisma.teacherSubject.findMany({
+        where: { academyId, teacherId: teacher.id, deletedAt: null },
+        select: { courseId: true, subjectId: true },
+      });
+
+      const orConditions: Prisma.LiveExamWhereInput[] = [{ teacherId: teacher.id }];
+      for (const a of assignments) {
+        orConditions.push({ courseId: a.courseId, subjectId: a.subjectId });
+      }
+      where.OR = orConditions;
     }
 
     const [total, rawItems] = await Promise.all([
@@ -700,15 +701,41 @@ export class LiveExamService {
       throw new BadRequestException('Cannot edit completed or archived exams.');
     }
 
+    const effectiveCourseId = dto.courseId || exam.courseId;
+    const effectiveStartAt = dto.startAt ? new Date(dto.startAt) : exam.startAt;
+    const effectiveEndAt = dto.endAt ? new Date(dto.endAt) : exam.endAt;
+    if (effectiveEndAt <= effectiveStartAt) {
+      throw new BadRequestException('Exam end time must be after start time.');
+    }
+
+    if (dto.batchIds && dto.batchIds.length > 0) {
+      const uniqueBatchIds = Array.from(new Set(dto.batchIds));
+      const validBatches = await this.prisma.batch.findMany({
+        where: {
+          id: { in: uniqueBatchIds },
+          academyId,
+          courseId: effectiveCourseId,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (validBatches.length !== uniqueBatchIds.length) {
+        throw new BadRequestException(
+          'One or more selected batches are invalid or do not belong to this academy/course.',
+        );
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       if (dto.batchIds && dto.batchIds.length > 0) {
+        const uniqueBatchIds = Array.from(new Set(dto.batchIds));
         // Replace batches
         await tx.liveExamBatch.deleteMany({
           where: { liveExamId: id, academyId },
         });
 
         await tx.liveExamBatch.createMany({
-          data: dto.batchIds.map((batchId) => ({
+          data: uniqueBatchIds.map((batchId) => ({
             academyId,
             liveExamId: id,
             batchId,
@@ -1077,11 +1104,11 @@ export class LiveExamService {
 
     if (statusType === 'upcoming') {
       where.startAt = { gt: now };
-      where.status = { not: 'COMPLETED' };
+      where.status = { in: ['PUBLISHED', 'LIVE'] };
     } else if (statusType === 'live') {
       where.startAt = { lte: now };
       where.endAt = { gte: now };
-      where.status = { not: 'COMPLETED' };
+      where.status = { in: ['PUBLISHED', 'LIVE'] };
     } else if (statusType === 'completed') {
       where.OR = [
         { endAt: { lt: now } },
@@ -1208,115 +1235,121 @@ export class LiveExamService {
       throw new BadRequestException('Exam has no questions configured.');
     }
 
-    // Check existing attempts
-    const existingAttempts = await this.prisma.liveExamAttempt.findMany({
-      where: {
-        liveExamId,
-        studentId: student.id,
-        academyId,
-        deletedAt: null,
-      },
-      orderBy: { attemptNumber: 'desc' },
-      include: {
-        answers: { where: { deletedAt: null } },
-      },
-    });
+    // Acquire transaction-scoped advisory lock per (exam, student) to prevent concurrent duplicate attempts
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${`${liveExamId}:${student.id}`}))
+      `;
 
-    // Check for an active IN_PROGRESS attempt
-    const activeAttempt = existingAttempts.find((a) => a.status === 'IN_PROGRESS');
-    if (activeAttempt) {
-      // Check if server timer expired
-      if (now > activeAttempt.expiresAt) {
-        // Auto-submit expired attempt and check if user can start a new attempt
-        await this.internalSubmitAttempt(activeAttempt.id, 'AUTO_SUBMITTED');
-      } else {
-        // Return existing active attempt with persisted order
-        return this.formatActiveAttemptPayload(exam, activeAttempt);
+      // Check existing attempts under lock
+      const existingAttempts = await tx.liveExamAttempt.findMany({
+        where: {
+          liveExamId,
+          studentId: student.id,
+          academyId,
+          deletedAt: null,
+        },
+        orderBy: { attemptNumber: 'desc' },
+        include: {
+          answers: { where: { deletedAt: null } },
+        },
+      });
+
+      // Check for an active IN_PROGRESS attempt
+      const activeAttempt = existingAttempts.find((a) => a.status === 'IN_PROGRESS');
+      let autoSubmittedExpired = false;
+      if (activeAttempt) {
+        if (now > activeAttempt.expiresAt) {
+          await this.internalSubmitAttempt(activeAttempt.id, 'AUTO_SUBMITTED');
+          autoSubmittedExpired = true;
+        } else {
+          return this.formatActiveAttemptPayload(exam, activeAttempt);
+        }
       }
-    }
 
-    // Check max attempts
-    const completedAttemptsCount = existingAttempts.filter(
-      (a) => a.status === 'SUBMITTED' || a.status === 'AUTO_SUBMITTED',
-    ).length;
+      // Check max attempts (include any attempt auto-submitted right above)
+      const completedAttemptsCount =
+        existingAttempts.filter(
+          (a) => a.status === 'SUBMITTED' || a.status === 'AUTO_SUBMITTED',
+        ).length + (autoSubmittedExpired ? 1 : 0);
 
-    if (completedAttemptsCount >= exam.maxAttempts) {
-      throw new ForbiddenException(
-        `Maximum allowed attempts (${exam.maxAttempts}) reached for this exam.`,
+      if (completedAttemptsCount >= exam.maxAttempts) {
+        throw new ForbiddenException(
+          `Maximum allowed attempts (${exam.maxAttempts}) reached for this exam.`,
+        );
+      }
+
+      // Calculate server authoritative expiresAt
+      const durationMs = exam.durationMinutes * 60 * 1000;
+      const computedExpiry = new Date(now.getTime() + durationMs);
+      const expiresAt = computedExpiry > exam.endAt ? exam.endAt : computedExpiry;
+
+      // Generate randomized question order once
+      let questionIds = exam.questions.map((q) => q.questionId);
+      if (exam.shuffleQuestions) {
+        questionIds = this.shuffleArray([...questionIds]);
+      }
+
+      // Generate randomized option order per question once
+      const optionOrderMap: Record<string, string[]> = {};
+      for (const q of exam.questions) {
+        const rawOptions = (q.question.options as Array<{ id: string; text: string }>) || [];
+        let optIds = rawOptions.map((o) => o.id);
+        if (exam.shuffleOptions) {
+          optIds = this.shuffleArray([...optIds]);
+        }
+        optionOrderMap[q.questionId] = optIds;
+      }
+
+      // Build frozen immutable question snapshots for this attempt session
+      const questionSnapshots = exam.questions.map((eq) => {
+        const q = eq.question;
+        const marks = eq.marksOverride !== null ? Number(eq.marksOverride) : Number(q.marks);
+        const negMarks =
+          eq.negativeMarksOverride !== null
+            ? Number(eq.negativeMarksOverride)
+            : exam.negativeMarkingEnabled
+              ? Number(exam.defaultNegativeMarks || q.negativeMarks)
+              : 0;
+        return {
+          questionId: q.id,
+          questionText: q.questionText,
+          questionType: q.questionType,
+          marks,
+          negativeMarks: negMarks,
+          correctAnswer: q.correctAnswer,
+          options: q.options,
+          section: eq.section || 'General',
+        };
+      });
+
+      const nextAttemptNumber = existingAttempts.length + 1;
+
+      const newAttempt = await tx.liveExamAttempt.create({
+        data: {
+          academyId,
+          liveExamId,
+          studentId: student.id,
+          attemptNumber: nextAttemptNumber,
+          startedAt: now,
+          expiresAt,
+          status: 'IN_PROGRESS',
+          totalMarks: exam.totalMarks,
+          questionOrder: questionIds as any,
+          optionOrder: optionOrderMap as any,
+          questionSnapshots: questionSnapshots as any,
+        },
+        include: {
+          answers: true,
+        },
+      });
+
+      this.logger.log(
+        `Attempt initiated [attemptId: ${newAttempt.id}, studentId: ${student.id}, examId: ${liveExamId}]`,
       );
-    }
 
-    // Calculate server authoritative expiresAt
-    const durationMs = exam.durationMinutes * 60 * 1000;
-    const computedExpiry = new Date(now.getTime() + durationMs);
-    // Cannot exceed exam.endAt
-    const expiresAt = computedExpiry > exam.endAt ? exam.endAt : computedExpiry;
-
-    // Generate randomized question order once
-    let questionIds = exam.questions.map((q) => q.questionId);
-    if (exam.shuffleQuestions) {
-      questionIds = this.shuffleArray([...questionIds]);
-    }
-
-    // Generate randomized option order per question once
-    const optionOrderMap: Record<string, string[]> = {};
-    for (const q of exam.questions) {
-      const rawOptions = (q.question.options as Array<{ id: string; text: string }>) || [];
-      let optIds = rawOptions.map((o) => o.id);
-      if (exam.shuffleOptions) {
-        optIds = this.shuffleArray([...optIds]);
-      }
-      optionOrderMap[q.questionId] = optIds;
-    }
-
-    // Build frozen immutable question snapshots for this attempt session
-    const questionSnapshots = exam.questions.map((eq) => {
-      const q = eq.question;
-      const marks = eq.marksOverride !== null ? Number(eq.marksOverride) : Number(q.marks);
-      const negMarks =
-        eq.negativeMarksOverride !== null
-          ? Number(eq.negativeMarksOverride)
-          : exam.negativeMarkingEnabled
-            ? Number(exam.defaultNegativeMarks || q.negativeMarks)
-            : 0;
-      return {
-        questionId: q.id,
-        questionText: q.questionText,
-        questionType: q.questionType,
-        marks,
-        negativeMarks: negMarks,
-        correctAnswer: q.correctAnswer,
-        options: q.options,
-        section: eq.section || 'General',
-      };
+      return this.formatActiveAttemptPayload(exam, newAttempt);
     });
-
-    const nextAttemptNumber = existingAttempts.length + 1;
-
-    const newAttempt = await this.prisma.liveExamAttempt.create({
-      data: {
-        academyId,
-        liveExamId,
-        studentId: student.id,
-        attemptNumber: nextAttemptNumber,
-        startedAt: now,
-        expiresAt,
-        status: 'IN_PROGRESS',
-        totalMarks: exam.totalMarks,
-        questionOrder: questionIds as any,
-        optionOrder: optionOrderMap as any,
-        questionSnapshots: questionSnapshots as any,
-      },
-      include: {
-        answers: true,
-      },
-    });
-
-    this.logger.log(
-      `Attempt initiated [attemptId: ${newAttempt.id}, studentId: ${student.id}, examId: ${liveExamId}]`,
-    );
-
-    return this.formatActiveAttemptPayload(exam, newAttempt);
   }
 
   // =========================================================================
@@ -1810,6 +1843,15 @@ export class LiveExamService {
       // Enforce valid state machine transition
       this.validateStateTransition(attempt.status, submissionStatus);
 
+      // Atomically claim the transition from IN_PROGRESS to prevent concurrent double-submit races
+      const claim = await tx.liveExamAttempt.updateMany({
+        where: { id: attemptId, status: 'IN_PROGRESS' },
+        data: { status: submissionStatus },
+      });
+      if (claim.count === 0) {
+        return tx.liveExamAttempt.findUnique({ where: { id: attemptId } });
+      }
+
       // Fetch grading questions: prefer immutable attempt snapshots
       let questionItems: Array<{
         questionId: string;
@@ -2033,13 +2075,18 @@ export class LiveExamService {
       if (attempt.studentId !== student.id) {
         throw new ForbiddenException('Access denied to other student attempts.');
       }
+      if (attempt.status === 'IN_PROGRESS') {
+        throw new BadRequestException(
+          'Results are only available after the exam attempt is submitted.',
+        );
+      }
     }
 
     const answersMap = new Map(attempt.answers.map((a) => [a.questionId, a]));
     const now = new Date();
     const isExamEnded = now > exam.endAt;
 
-    const canViewScore = isTeacherOrAdmin || exam.showResultAfterSubmit || isExamEnded;
+    const canViewScore = isTeacherOrAdmin || exam.showResultAfterSubmit;
     const canViewCorrectAnswers =
       isTeacherOrAdmin || (exam.showCorrectAnswersAfterExam && isExamEnded);
 
@@ -2265,7 +2312,7 @@ export class LiveExamService {
 
     const passingMarks = Number(exam.passingMarks);
 
-    const [passCount, failCount] = await Promise.all([
+    const [passCount, failCount, submittedDurations] = await Promise.all([
       this.prisma.liveExamAttempt.count({
         where: {
           liveExamId,
@@ -2284,7 +2331,32 @@ export class LiveExamService {
           score: { lt: passingMarks },
         },
       }),
+      this.prisma.liveExamAttempt.findMany({
+        where: {
+          liveExamId,
+          academyId,
+          deletedAt: null,
+          status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] },
+          submittedAt: { not: null },
+        },
+        select: { startedAt: true, submittedAt: true },
+      }),
     ]);
+
+    const averageDurationSeconds =
+      submittedDurations.length > 0
+        ? Math.round(
+            submittedDurations.reduce((acc, a) => {
+              const dur = Math.max(
+                0,
+                (new Date(a.submittedAt!).getTime() -
+                  new Date(a.startedAt).getTime()) /
+                  1000,
+              );
+              return acc + dur;
+            }, 0) / submittedDurations.length,
+          )
+        : 0;
 
     const highestScore = scoreAggregates._max.score !== null ? Number(scoreAggregates._max.score) : 0;
     const lowestScore = scoreAggregates._min.score !== null ? Number(scoreAggregates._min.score) : 0;
@@ -2306,7 +2378,7 @@ export class LiveExamService {
       passingMarks,
       passCount,
       failCount,
-      averageDurationSeconds: 0,
+      averageDurationSeconds,
       totalTabSwitches,
     };
   }
@@ -2317,8 +2389,20 @@ export class LiveExamService {
   async getExamLeaderboard(academyId: string, user: any, liveExamId: string) {
     const exam = await this.prisma.liveExam.findFirst({
       where: { id: liveExamId, academyId, deletedAt: null },
+      include: { batches: { where: { deletedAt: null } } },
     });
     if (!exam) throw new NotFoundException('Live exam not found.');
+
+    if (user.role === 'STUDENT') {
+      const student = await this.getStudentProfile(academyId, user.id);
+      const isEnrolled = exam.batches.some((b) => b.batchId === student.batchId);
+      const isEnded = new Date() > new Date(exam.endAt) || exam.status === 'COMPLETED';
+      if (!isEnrolled || !isEnded || !exam.showResultAfterSubmit) {
+        throw new ForbiddenException(
+          'Leaderboard is not available for this exam.',
+        );
+      }
+    }
 
     const attempts = await this.prisma.liveExamAttempt.findMany({
       where: {

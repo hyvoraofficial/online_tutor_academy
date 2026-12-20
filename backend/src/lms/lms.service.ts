@@ -3,13 +3,16 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 import { StorageService } from '../media/storage.service';
 import { CreateStudyMaterialDto } from './dto/create-study-material.dto';
 import { CreateVideoLectureDto } from './dto/create-video-lecture.dto';
 import * as path from 'path';
 import * as fs from 'fs';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class LmsService {
@@ -28,19 +31,26 @@ export class LmsService {
     fileType: string,
   ) {
     const bucket = process.env.STORAGE_BUCKET_NAME || 'study-materials';
-    const fileId = `file_${Math.random().toString(36).substring(2, 12)}`;
-    const storagePath = `study-materials/${academyId}/${fileId}_${fileName}`;
-    const signedUrl = await this.storageService.createSignedUrl(
+    const fileId = crypto.randomUUID();
+    const safeName = path
+      .basename(fileName || 'material.pdf')
+      .replace(/[^a-zA-Z0-9.-]/g, '_');
+    const storagePath = `${academyId}/study-materials/${fileId}_${safeName}`;
+    const signedUpload = await this.storageService.createSignedUploadUrl(
       bucket,
       storagePath,
-      3600,
     );
+
+    if (!signedUpload?.signedUrl) {
+      throw new InternalServerErrorException(
+        'Unable to generate signed upload URL from storage backend.',
+      );
+    }
 
     return {
       fileId,
-      uploadUrl:
-        signedUrl ||
-        `https://supabase.co/storage/v1/object/${bucket}/${storagePath}`,
+      uploadUrl: signedUpload.signedUrl,
+      token: signedUpload.token,
       storagePath,
       fields: {
         bucket,
@@ -213,7 +223,21 @@ export class LmsService {
         });
 
         if (dto.batchIds && dto.batchIds.length > 0) {
-          const mappings = dto.batchIds.map((bId: string) => ({
+          const uniqueBatchIds = Array.from(new Set(dto.batchIds));
+          const validBatches = await tx.batch.findMany({
+            where: {
+              id: { in: uniqueBatchIds },
+              academyId,
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+          if (validBatches.length !== uniqueBatchIds.length) {
+            throw new BadRequestException(
+              'One or more specified batches do not belong to this academy.',
+            );
+          }
+          const mappings = uniqueBatchIds.map((bId: string) => ({
             academyId,
             studyMaterialId: material.id,
             batchId: bId,
@@ -254,17 +278,19 @@ export class LmsService {
       throw new NotFoundException(`Study material with ID "${id}" not found.`);
     }
 
-    // Authorization check for Student
+    // Authorization check for Student (fail closed if missing profile/batch for batch_only)
     if (user.role === 'STUDENT') {
       const student = await this.prisma.student.findFirst({
         where: { userId: user.id, academyId, deletedAt: null },
       });
 
-      if (student && student.batchId && material.accessLevel === 'batch_only') {
-        const isMapped = material.batches.some(
-          (b) => b.batchId === student.batchId && !b.deletedAt,
-        );
-        if (!isMapped && material.batches.length > 0) {
+      if (material.accessLevel === 'batch_only') {
+        const isMapped =
+          student?.batchId &&
+          material.batches.some(
+            (b) => b.batchId === student.batchId && !b.deletedAt,
+          );
+        if (!student || !student.batchId || (material.batches.length > 0 && !isMapped)) {
           throw new ForbiddenException(
             'You are not authorized to access this study material.',
           );
@@ -272,9 +298,11 @@ export class LmsService {
       }
     }
 
-    // Always route through backend streaming endpoint to guarantee zero 404 Bucket errors
-    const port = process.env.PORT || 3002;
-    const downloadUrl = `http://localhost:${port}/api/v1/lms/materials/${id}/download`;
+    const baseUrl = (
+      process.env.API_PUBLIC_URL ||
+      `http://localhost:${process.env.PORT || 3002}`
+    ).replace(/\/+$/, '');
+    const downloadUrl = `${baseUrl}/api/v1/lms/materials/${id}/download`;
 
     return {
       url: downloadUrl,
@@ -288,13 +316,25 @@ export class LmsService {
     };
   }
 
-  async downloadMaterialFile(academyId: string, id: string, res: any) {
+  async downloadMaterialFile(
+    academyId: string,
+    user: { id: string; role: string },
+    id: string,
+    res: any,
+  ) {
     const material = await this.prisma.studyMaterial.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, academyId, deletedAt: null },
       include: {
         mediaFile: true,
         subject: true,
-        teacher: { include: { user: true } },
+        batches: { where: { deletedAt: null } },
+        teacher: {
+          include: {
+            user: {
+              select: { id: true, firstName: true, lastName: true },
+            },
+          },
+        },
       },
     });
 
@@ -302,24 +342,47 @@ export class LmsService {
       throw new NotFoundException(`Study material with ID "${id}" not found.`);
     }
 
-    const filename =
+    // Enforce same student batch authorization as getMaterialAccessUrl
+    if (user.role === 'STUDENT' && material.accessLevel === 'batch_only') {
+      const student = await this.prisma.student.findFirst({
+        where: { userId: user.id, academyId, deletedAt: null },
+      });
+      const isMapped =
+        student?.batchId &&
+        material.batches.some(
+          (b) => b.batchId === student.batchId && !b.deletedAt,
+        );
+      if (!student || !student.batchId || (material.batches.length > 0 && !isMapped)) {
+        throw new ForbiddenException(
+          'You are not authorized to download this study material.',
+        );
+      }
+    }
+
+    const rawFilename =
       material.mediaFile?.originalFilename ||
       `${material.title.replace(/[^a-zA-Z0-9.-]/g, '_')}.pdf`;
+    const filename = path
+      .basename(rawFilename)
+      .replace(/["\r\n]/g, '_');
     const mimeType = material.mediaFile?.mimeType || 'application/pdf';
 
-    // 1. Check if file exists in local uploads directory
+    // 1. Check if file exists in tenant-scoped or legacy local uploads directory
     if (material.mediaFile?.storagePath) {
       const sanitizedName = path.basename(material.mediaFile.storagePath);
-      const localFilePath = path.join(
-        process.cwd(),
-        'uploads',
-        'study-materials',
-        sanitizedName,
-      );
-      if (fs.existsSync(localFilePath)) {
+      const uploadsRoot = path.resolve(process.cwd(), 'uploads', 'study-materials');
+      const tenantFilePath = path.resolve(uploadsRoot, academyId, sanitizedName);
+      const legacyFilePath = path.resolve(uploadsRoot, sanitizedName);
+      const resolvedPath =
+        tenantFilePath.startsWith(uploadsRoot) && fs.existsSync(tenantFilePath)
+          ? tenantFilePath
+          : legacyFilePath.startsWith(uploadsRoot) && fs.existsSync(legacyFilePath)
+            ? legacyFilePath
+            : null;
+      if (resolvedPath) {
         res.setHeader('Content-Type', mimeType);
         res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
-        return fs.createReadStream(localFilePath).pipe(res);
+        return fs.createReadStream(resolvedPath).pipe(res);
       }
     }
 
@@ -453,10 +516,20 @@ startxref
       page?: number;
       limit?: number;
     },
+    user?: { id: string; role: string },
   ) {
-    const page = filters.page || 1;
-    const limit = filters.limit || 10;
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 10));
     const skip = (page - 1) * limit;
+
+    let effectiveBatchId = filters.batchId;
+    if (user?.role === 'STUDENT') {
+      const student = await this.prisma.student.findFirst({
+        where: { academyId, userId: user.id, deletedAt: null },
+        select: { batchId: true },
+      });
+      effectiveBatchId = student?.batchId || undefined;
+    }
 
     const whereClause: any = {
       academyId,
@@ -492,22 +565,33 @@ startxref
       { accessLevel: 'registered' },
     ];
 
-    if (filters.batchId) {
+    if (effectiveBatchId) {
       accessConditions.push({
         AND: [
           { accessLevel: 'batch_only' },
           {
             batches: {
               some: {
-                batchId: filters.batchId,
+                batchId: effectiveBatchId,
                 deletedAt: null,
               },
             },
           },
         ],
       });
-    } else {
+    } else if (user?.role !== 'STUDENT') {
       accessConditions.push({ accessLevel: 'batch_only' });
+    }
+
+    if (filters.search?.trim()) {
+      const q = filters.search.trim();
+      const searchCond = {
+        OR: [
+          { title: { contains: q, mode: 'insensitive' } },
+          { description: { contains: q, mode: 'insensitive' } },
+        ],
+      };
+      whereClause.AND = [...(whereClause.AND || []), searchCond];
     }
 
     if (whereClause.AND) {
@@ -522,7 +606,7 @@ startxref
         include: {
           subject: true,
           mediaFile: true,
-          teacher: { include: { user: true } },
+          teacher: { include: { user: { select: SAFE_USER_SELECT } } },
           batches: { include: { batch: true } },
         },
         skip,
@@ -560,7 +644,7 @@ startxref
       include: {
         subject: true,
         mediaFile: true,
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: SAFE_USER_SELECT } } },
         batches: { include: { batch: true } },
       },
     });
@@ -701,7 +785,7 @@ startxref
         where: whereClause,
         include: {
           subject: true,
-          teacher: { include: { user: true } },
+          teacher: { include: { user: { select: SAFE_USER_SELECT } } },
           batches: { include: { batch: true } },
         },
         skip,
@@ -726,7 +810,7 @@ startxref
       where: { id, academyId, deletedAt: null },
       include: {
         subject: true,
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: SAFE_USER_SELECT } } },
         batches: { include: { batch: true } },
       },
     });

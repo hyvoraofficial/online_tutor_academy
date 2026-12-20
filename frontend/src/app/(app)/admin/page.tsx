@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/providers/ToastProvider';
 import { useBranchContext } from '@/providers/BranchProvider';
 import { parseFieldErrors } from '@/utils/validation';
-import { API_BASE_URL, getSubdomain } from '@/config/api.config';
+import { API_BASE_URL, getSubdomain, getAuthToken } from '@/config/api.config';
 
 type NavigationLevel = 'COURSES' | 'COURSE_DETAILS';
 type CourseSubTab = 'TEACHERS' | 'STUDENTS';
@@ -58,7 +58,7 @@ export default function AdminDashboard() {
     setStudentFeeSummary(null);
     setStudentAttendanceSummary(null);
 
-    const token = document.cookie.split('; ').find(row => row.startsWith('mock-auth-token='))?.split('=')[1] || '';
+    const token = getAuthToken();
     try {
       const [resFee, resAtt] = await Promise.all([
         fetch(`${API_BASE_URL}/students/${student.id}/fee-summary`, {

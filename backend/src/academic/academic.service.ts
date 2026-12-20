@@ -4,6 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CreateSubjectDto } from './dto/create-subject.dto';
 import { CreateBatchDto } from './dto/create-batch.dto';
@@ -308,6 +309,22 @@ export class AcademicService {
       if (dto.subjects) {
         for (const sub of dto.subjects) {
           if (sub.id) {
+            // Verify subject belongs to this exact course and academy before updating/deleting
+            const existingSubject = await tx.subject.findFirst({
+              where: {
+                id: sub.id,
+                courseId: course.id,
+                academyId,
+                deletedAt: null,
+              },
+              select: { id: true },
+            });
+            if (!existingSubject) {
+              throw new NotFoundException(
+                `Subject "${sub.id}" does not belong to this course or academy.`,
+              );
+            }
+
             if (sub.status === 'deleted') {
               await this.checkSubjectDependencies(academyId, sub.id);
               await tx.subject.update({
@@ -318,7 +335,8 @@ export class AcademicService {
               if (sub.name) {
                 const subNameExists = await tx.subject.findFirst({
                   where: {
-                    courseId: id,
+                    academyId,
+                    courseId: course.id,
                     name: sub.name,
                     deletedAt: null,
                     NOT: { id: sub.id },
@@ -353,7 +371,12 @@ export class AcademicService {
             }
           } else {
             const subNameExists = await tx.subject.findFirst({
-              where: { courseId: id, name: sub.name, deletedAt: null },
+              where: {
+                academyId,
+                courseId: course.id,
+                name: sub.name,
+                deletedAt: null,
+              },
             });
             if (subNameExists) {
               throw new BadRequestException(
@@ -749,7 +772,7 @@ export class AcademicService {
         course: true,
         subject: true,
         batch: true,
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: SAFE_USER_SELECT } } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -945,7 +968,7 @@ export class AcademicService {
         students: {
           where: { deletedAt: null },
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
         schedules: {
@@ -953,7 +976,7 @@ export class AcademicService {
           include: {
             subject: true,
             teacher: {
-              include: { user: true },
+              include: { user: { select: SAFE_USER_SELECT } },
             },
           },
         },
@@ -1040,7 +1063,7 @@ export class AcademicService {
       include: {
         batch: true,
         subject: true,
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: SAFE_USER_SELECT } } },
       },
       orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
     });

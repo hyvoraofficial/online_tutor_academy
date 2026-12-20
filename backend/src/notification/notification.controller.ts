@@ -140,7 +140,11 @@ export class NotificationController {
   @ApiOperation({ summary: 'Mark in-app notification status as read' })
   @ApiParam({ name: 'id', description: 'Notification UUID' })
   async markAsRead(@Req() req: any, @Param('id') id: string) {
-    const data = await this.notificationService.markAsRead(req.tenant.id, id);
+    const data = await this.notificationService.markAsRead(
+      req.tenant.id,
+      req.user.id,
+      id,
+    );
     return {
       success: true,
       data,

@@ -5,9 +5,10 @@ import { UpdateStudentDto } from './dto/update-student.dto';
 import { AssignBatchDto } from './dto/assign-batch.dto';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 
 function generateSecurePassword(): string {
-  const length = Math.floor(Math.random() * 5) + 12; // 12 to 16 characters
+  const length = crypto.randomInt(12, 17); // 12 to 16 characters
   const chars =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()';
   let password = '';
@@ -18,14 +19,8 @@ function generateSecurePassword(): string {
   return password;
 }
 
-function getStudentPassword(user: any, admissionNumber: string): string {
-  if (user?.initialPassword) {
-    return user.initialPassword;
-  }
-  const code = (admissionNumber || 'STD')
-    .replace(/[^a-zA-Z0-9]/g, '')
-    .toUpperCase();
-  return `Std#${code}2026!`;
+function getStudentPassword(_user: any, _admissionNumber: string): string | null {
+  return null;
 }
 
 @Injectable()
@@ -162,7 +157,7 @@ export class StudentRepository {
         deletedAt: null,
       },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         branch: true,
         course: true,
         batch: true,
@@ -221,34 +216,19 @@ export class StudentRepository {
   }
 
   async findByUser(academyId: string, userId: string) {
-    let student = await this.prisma.student.findFirst({
+    const student = await this.prisma.student.findFirst({
       where: {
         userId,
+        academyId,
         deletedAt: null,
-        ...(academyId && academyId !== 'platform' ? { academyId } : {}),
       },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         branch: true,
         course: true,
         batch: true,
       },
     });
-
-    if (!student) {
-      student = await this.prisma.student.findFirst({
-        where: {
-          userId,
-          deletedAt: null,
-        },
-        include: {
-          user: true,
-          branch: true,
-          course: true,
-          batch: true,
-        },
-      });
-    }
 
     if (!student) return null;
 
@@ -481,7 +461,7 @@ export class StudentRepository {
           aadhaarId: dto.documents?.aadhaarId,
           previousMarksCardId: dto.documents?.previousMarksCardId,
         },
-        include: { user: true },
+        include: { user: { select: SAFE_USER_SELECT } },
       });
 
       return {
@@ -505,13 +485,23 @@ export class StudentRepository {
 
     if (permanent) {
       return this.prisma.$transaction(async (tx: any) => {
-        await tx.studentAttendance.deleteMany({ where: { studentId: id } });
-        await tx.assignmentSubmission.deleteMany({ where: { studentId: id } });
-        await tx.examResult.deleteMany({ where: { studentId: id } });
-        await tx.feeAllocation.deleteMany({ where: { studentId: id } });
-        await tx.student.delete({ where: { id } });
-        await tx.userRole.deleteMany({ where: { userId: student.userId } });
-        await tx.user.delete({ where: { id: student.userId } });
+        await tx.attendanceRecord.deleteMany({
+          where: { studentId: id, academyId },
+        });
+        await tx.assignmentSubmission.deleteMany({
+          where: { studentId: id, academyId },
+        });
+        await tx.examResult.deleteMany({
+          where: { studentId: id, academyId },
+        });
+        await tx.feeAllocation.deleteMany({
+          where: { studentId: id, academyId },
+        });
+        await tx.student.deleteMany({ where: { id, academyId } });
+        await tx.userRole.deleteMany({
+          where: { userId: student.userId, academyId },
+        });
+        await tx.user.deleteMany({ where: { id: student.userId, academyId } });
         return {
           success: true,
           message: 'Student profile permanently deleted from database.',
@@ -705,12 +695,28 @@ export class StudentRepository {
   }
 
   async updatePhoto(academyId: string, studentId: string, avatarId: string) {
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!avatarId || !uuidRegex.test(avatarId)) {
+      throw new BadRequestException('avatarId must be a valid UUID.');
+    }
+
     const student = await this.prisma.student.findFirst({
       where: { id: studentId, academyId, deletedAt: null },
     });
 
     if (!student) {
       throw new BadRequestException('Student profile not found.');
+    }
+
+    const media = await this.prisma.mediaFile.findFirst({
+      where: { id: avatarId, academyId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!media) {
+      throw new BadRequestException(
+        'Referenced avatar media file does not exist in this academy.',
+      );
     }
 
     await this.prisma.user.update({

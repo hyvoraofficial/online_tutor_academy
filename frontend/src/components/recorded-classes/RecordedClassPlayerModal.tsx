@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { safeExternalUrl } from '@/config/api.config';
 import {
   X,
   Play,
@@ -507,9 +508,9 @@ export const RecordedClassPlayerModal: React.FC<RecordedClassPlayerModalProps> =
                           <span className="text-[10px] text-neutral-500 uppercase">{res.resourceType}</span>
                         </div>
                       </div>
-                      {res.url ? (
+                      {safeExternalUrl(res.url) ? (
                         <a
-                          href={res.url}
+                          href={safeExternalUrl(res.url)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-1.5 text-neutral-400 hover:text-indigo-400 rounded hover:bg-neutral-800 transition-colors"

@@ -10,6 +10,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -23,6 +24,11 @@ import { CreatePageDto } from './dto/create-page.dto';
 import { CreateTestimonialDto } from './dto/create-testimonial.dto';
 import { SubmitContactDto } from './dto/submit-contact.dto';
 import { SubmitAdmissionEnquiryDto } from './dto/submit-admission-enquiry.dto';
+import {
+  ResolveContactDto,
+  CreateGalleryAlbumDto,
+  UpdateGalleryAlbumDto,
+} from './dto/gallery-album.dto';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../common/guards/rbac.guard';
@@ -192,19 +198,89 @@ export class CmsController {
   @ApiParam({ name: 'id', description: 'Contact query UUID' })
   async resolveContact(
     @Req() req: any,
-    @Param('id') id: string,
-    @Body('notes') notes: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ResolveContactDto,
   ) {
     const data = await this.cmsService.resolveContact(
       req.tenant.id,
       req.user.id,
       id,
-      notes,
+      body.notes || '',
     );
     return {
       success: true,
       data,
       message: 'Contact enquiry status updated resolved.',
+    };
+  }
+
+  @Get('gallery/albums')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermissions('settings:read')
+  @ApiOperation({ summary: 'List academy photo gallery albums' })
+  async findGalleryAlbums(@Req() req: any) {
+    const data = await this.cmsService.findGalleryAlbums(req.tenant.id);
+    return {
+      success: true,
+      data,
+      message: 'Gallery albums retrieved successfully.',
+    };
+  }
+
+  @Post('gallery/albums')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermissions('settings:update')
+  @ApiOperation({ summary: 'Create an academy photo gallery album' })
+  async createGalleryAlbum(
+    @Req() req: any,
+    @Body() dto: CreateGalleryAlbumDto,
+  ) {
+    const data = await this.cmsService.createGalleryAlbum(req.tenant.id, dto);
+    return {
+      success: true,
+      data,
+      message: 'Gallery album created successfully.',
+    };
+  }
+
+  @Patch('gallery/albums/:id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermissions('settings:update')
+  @ApiOperation({ summary: 'Update an academy photo gallery album' })
+  async updateGalleryAlbum(
+    @Req() req: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateGalleryAlbumDto,
+  ) {
+    const data = await this.cmsService.updateGalleryAlbum(
+      req.tenant.id,
+      id,
+      dto,
+    );
+    return {
+      success: true,
+      data,
+      message: 'Gallery album updated successfully.',
+    };
+  }
+
+  @Delete('gallery/albums/:id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermissions('settings:update')
+  @ApiOperation({ summary: 'Delete an academy photo gallery album' })
+  async removeGalleryAlbum(
+    @Req() req: any,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const data = await this.cmsService.removeGalleryAlbum(req.tenant.id, id);
+    return {
+      success: true,
+      data,
+      message: 'Gallery album deleted successfully.',
     };
   }
 

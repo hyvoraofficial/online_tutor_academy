@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { examService, StudentReportCard } from '@/services/exam.service';
+import { studentService } from '@/services/student.service';
 import { ReportCardModal } from '@/components/shared/ReportCardModal';
 
 export interface ExamResultRow {
@@ -90,7 +91,7 @@ export default function AdminResultsPage() {
   React.useEffect(() => {
     if (globalBranchId && globalBranchId !== 'all') {
       setSelectedBranchId(globalBranchId);
-    } else if (globalBranchId === 'all') {
+    } else {
       setSelectedBranchId('');
       setSelectedCourseId('');
       setResults([]);
@@ -134,103 +135,57 @@ export default function AdminResultsPage() {
     setIsLoadingResults(true);
 
     try {
-      const activeCourse = courses.find(c => c.id === selectedCourseId);
+      const studentsRes = await studentService.findAll(
+        selectedBranchId || undefined,
+        selectedCourseId || undefined,
+        undefined,
+        1,
+        50,
+      );
+      const students = studentsRes?.students || [];
+      const rows: ExamResultRow[] = [];
 
-      const mockData: ExamResultRow[] = [
-        {
-          id: 'res-1',
-          studentId: 's1',
-          studentName: 'Priya Nair',
-          admissionNumber: 'HYV-2026-0002',
-          rollNumber: '10A-02',
-          courseName: activeCourse?.name || 'Grade 10',
-          batchName: 'Batch A - 2026',
-          examTitle: 'Mid-Term STEM Assessment',
-          subjectName: 'Advanced Mathematics',
-          marksObtained: 95.0,
-          maxMarks: 100.0,
-          percentage: 95.0,
-          grade: 'A+',
-          status: 'pass',
-          remarks: 'Outstanding layout and problem solving steps.'
-        },
-        {
-          id: 'res-2',
-          studentId: 's2',
-          studentName: 'Rohan Sharma',
-          admissionNumber: 'HYV-2026-0003',
-          rollNumber: '10A-03',
-          courseName: activeCourse?.name || 'Grade 10',
-          batchName: 'Batch A - 2026',
-          examTitle: 'Mid-Term STEM Assessment',
-          subjectName: 'Advanced Mathematics',
-          marksObtained: 84.5,
-          maxMarks: 100.0,
-          percentage: 84.5,
-          grade: 'A',
-          status: 'pass',
-          remarks: 'Excellent concept comprehension in trigonometry.'
-        },
-        {
-          id: 'res-3',
-          studentId: 's3',
-          studentName: 'Devendra Verma',
-          admissionNumber: 'HYV-2026-0004',
-          rollNumber: '10A-04',
-          courseName: activeCourse?.name || 'Grade 10',
-          batchName: 'Batch A - 2026',
-          examTitle: 'Mid-Term STEM Assessment',
-          subjectName: 'Classical Physics',
-          marksObtained: 76.0,
-          maxMarks: 100.0,
-          percentage: 76.0,
-          grade: 'B',
-          status: 'pass',
-          remarks: 'Good grasp of Newtonian mechanics.'
-        },
-        {
-          id: 'res-4',
-          studentId: 's4',
-          studentName: 'Kiran Reddy',
-          admissionNumber: 'HYV-2026-0005',
-          rollNumber: '10A-05',
-          courseName: activeCourse?.name || 'Grade 10',
-          batchName: 'Batch B - 2026',
-          examTitle: 'Mid-Term STEM Assessment',
-          subjectName: 'Intro to Programming',
-          marksObtained: 42.0,
-          maxMarks: 100.0,
-          percentage: 42.0,
-          grade: 'F',
-          status: 'fail',
-          remarks: 'Requires additional practice in loop conditions.'
-        },
-        {
-          id: 'res-5',
-          studentId: 's5',
-          studentName: 'Sneha Patel',
-          admissionNumber: 'HYV-2026-0006',
-          rollNumber: '10A-06',
-          courseName: activeCourse?.name || 'Grade 10',
-          batchName: 'Batch B - 2026',
-          examTitle: 'Mid-Term STEM Assessment',
-          subjectName: 'Advanced Mathematics',
-          marksObtained: 89.0,
-          maxMarks: 100.0,
-          percentage: 89.0,
-          grade: 'A',
-          status: 'pass',
-          remarks: 'Very neat presentation and logic.'
+      const reportCards = await Promise.all(
+        students.map(async (s: any) => {
+          try {
+            const card = await examService.getStudentReportCard(s.id);
+            return { student: s, card };
+          } catch {
+            return { student: s, card: null };
+          }
+        }),
+      );
+
+      for (const { student, card } of reportCards) {
+        if (!card || !Array.isArray(card.reportDetails)) continue;
+        for (const item of card.reportDetails) {
+          rows.push({
+            id: item.id,
+            studentId: student.id,
+            studentName: card.student?.name || `${student.firstName || ''} ${student.lastName || ''}`.trim() || 'Student',
+            admissionNumber: card.student?.admissionNumber || student.admissionNumber || 'N/A',
+            rollNumber: card.student?.rollNumber || student.rollNumber || 'N/A',
+            courseName: card.student?.courseName || student.course?.name || 'Course',
+            batchName: card.student?.batchName || student.batch?.name || 'Batch',
+            examTitle: item.examTitle || 'Assessment',
+            subjectName: item.subjectName || 'Subject',
+            marksObtained: Number(item.obtainedMarks || 0),
+            maxMarks: Number(item.maxMarks || 100),
+            percentage: Number(item.percentage || 0),
+            grade: item.gradeLetter || 'N/A',
+            status: item.status === 'pass' ? 'pass' : 'fail',
+            remarks: item.remarks || '',
+          });
         }
-      ];
+      }
 
-      setResults(mockData);
+      setResults(rows);
     } catch (err: any) {
       toast('Failed to fetch results', err.message || 'Error retrieving results', 'error');
     } finally {
       setIsLoadingResults(false);
     }
-  }, [selectedBranchId, selectedCourseId, courses, toast]);
+  }, [selectedBranchId, selectedCourseId, toast]);
 
   React.useEffect(() => {
     fetchResults();

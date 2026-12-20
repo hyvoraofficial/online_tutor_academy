@@ -186,7 +186,7 @@ export class ExamController {
   }
 
   @Get('papers/:id/ranks')
-  @RequirePermissions('exams:read')
+  @RequirePermissions('results:manage')
   @ApiOperation({
     summary:
       'Get student rank listings of an exam paper based on score performance',
@@ -217,7 +217,7 @@ export class ExamController {
   ) {
     const data = await this.examService.getMyReportCard(
       req.tenant.id,
-      req.user.sub,
+      req.user.id,
       examId,
     );
     return {
@@ -247,6 +247,7 @@ export class ExamController {
       req.tenant.id,
       studentId,
       examId,
+      req.user,
     );
     return {
       success: true,

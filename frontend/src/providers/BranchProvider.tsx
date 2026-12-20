@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { branchService, Branch } from '@/services/branch.service';
+import { getAuthToken } from '@/config/api.config';
 
 interface BranchContextType {
   branches: Branch[];
@@ -32,6 +33,14 @@ export function BranchProvider({ children }: { children: React.ReactNode }) {
   const [isLoadingBranches, setIsLoadingBranches] = React.useState(false);
 
   const fetchBranches = React.useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const token = getAuthToken();
+    const role = sessionStorage.getItem('auth-role') || localStorage.getItem('auth-role');
+    if (!token || (role && role !== 'ACADEMY_ADMIN' && role !== 'SUPER_ADMIN')) {
+      setBranches([]);
+      return;
+    }
+
     setIsLoadingBranches(true);
     try {
       const res = await branchService.findAll('', '', 1, 100);

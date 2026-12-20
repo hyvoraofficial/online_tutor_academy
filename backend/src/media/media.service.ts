@@ -2,11 +2,31 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from './storage.service';
-import { CreateMediaFileDto, AccessLevel } from './dto/create-media-file.dto';
+import { CreateMediaFileDto } from './dto/create-media-file.dto';
 import * as path from 'path';
+import * as crypto from 'crypto';
+
+const ALLOWED_MIME_BY_EXT: Record<string, string[]> = {
+  '.jpg': ['image/jpeg'],
+  '.jpeg': ['image/jpeg'],
+  '.png': ['image/png'],
+  '.gif': ['image/gif'],
+  '.pdf': ['application/pdf'],
+  '.mp4': ['video/mp4'],
+  '.doc': ['application/msword'],
+  '.docx': [
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ],
+  '.xls': ['application/vnd.ms-excel'],
+  '.xlsx': [
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ],
+};
 
 @Injectable()
 export class MediaService {
@@ -25,30 +45,24 @@ export class MediaService {
     fileSize: number,
   ) {
     const ext = path.extname(originalFilename).toLowerCase();
-    const allowedExtensions = [
-      '.jpg',
-      '.jpeg',
-      '.png',
-      '.gif',
-      '.pdf',
-      '.mp4',
-      '.doc',
-      '.docx',
-      '.xls',
-      '.xlsx',
-    ];
+    const allowedMimes = ALLOWED_MIME_BY_EXT[ext];
 
-    if (!allowedExtensions.includes(ext)) {
+    if (!allowedMimes) {
       throw new BadRequestException(
         `File extension "${ext}" is not supported.`,
       );
     }
 
-    // Size limit checking: max 50MB (52428800 bytes)
-    const maxLimit = 52428800;
-    if (fileSize > maxLimit) {
+    if (!mimeType || !allowedMimes.includes(mimeType.toLowerCase())) {
       throw new BadRequestException(
-        'File size exceeds the maximum limit of 50MB.',
+        `MIME type "${mimeType}" does not match file extension "${ext}".`,
+      );
+    }
+
+    const maxLimit = 52428800; // 50MB
+    if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > maxLimit) {
+      throw new BadRequestException(
+        'File size must be between 1 byte and 50MB.',
       );
     }
   }
@@ -64,21 +78,29 @@ export class MediaService {
   ) {
     this.validateFile(dto.originalFilename, dto.mimeType, dto.fileSize);
 
-    const uniqueId = `${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
-    const sanitizedFilename = dto.originalFilename.replace(
-      /[^a-zA-Z0-9.-]/g,
-      '_',
-    );
+    const uniqueId = crypto.randomUUID();
+    const baseName = path.basename(dto.originalFilename);
+    const sanitizedFilename = baseName.replace(/[^a-zA-Z0-9.-]/g, '_');
     const storagePath = `${academyId}/media/${uniqueId}_${sanitizedFilename}`;
     const bucketName = process.env.STORAGE_BUCKET_NAME || 'study-materials';
 
-    // Save record to prisma metadata table
+    const uploadSpec = await this.storageService.createSignedUploadUrl(
+      bucketName,
+      storagePath,
+    );
+
+    if (!uploadSpec?.signedUrl) {
+      throw new InternalServerErrorException(
+        'Unable to generate signed upload URL from storage backend.',
+      );
+    }
+
     const media = await this.prisma.mediaFile.create({
       data: {
         academyId,
         filename: sanitizedFilename,
-        originalFilename: dto.originalFilename,
-        mimeType: dto.mimeType,
+        originalFilename: baseName,
+        mimeType: dto.mimeType.toLowerCase(),
         fileSize: BigInt(dto.fileSize),
         storagePath,
         bucketName,
@@ -87,24 +109,21 @@ export class MediaService {
       },
     });
 
-    const signedUrl = await this.storageService.createSignedUrl(
-      bucketName,
-      storagePath,
-      3600,
-    );
-
     return {
       id: media.id,
-      uploadUrl:
-        signedUrl ||
-        `https://supabase.co/storage/v1/object/${bucketName}/${storagePath}`,
+      uploadUrl: uploadSpec.signedUrl,
+      token: uploadSpec.token,
       storagePath,
       bucketName,
       accessLevel: media.accessLevel,
     };
   }
 
-  async generateSignedDownloadUrl(academyId: string, id: string) {
+  async generateSignedDownloadUrl(
+    academyId: string,
+    id: string,
+    user: { id: string; role: string },
+  ) {
     const media = await this.prisma.mediaFile.findFirst({
       where: { id, academyId, deletedAt: null },
     });
@@ -113,19 +132,38 @@ export class MediaService {
       throw new NotFoundException('Media asset profile not found.');
     }
 
+    const isAdmin =
+      user.role === 'SUPER_ADMIN' || user.role === 'ACADEMY_ADMIN';
+    const isOwner = media.uploadedBy === user.id;
+
+    // Enforce access control on private/restricted files
+    if (
+      media.accessLevel !== 'public' &&
+      !isAdmin &&
+      !isOwner
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to access this private file.',
+      );
+    }
+
     const bucket =
       media.bucketName || process.env.STORAGE_BUCKET_NAME || 'study-materials';
     const signedUrl = await this.storageService.createSignedUrl(
       bucket,
       media.storagePath,
-      3600,
+      900, // 15 minutes
     );
+
+    if (!signedUrl) {
+      throw new InternalServerErrorException(
+        'Unable to generate signed download URL from storage backend.',
+      );
+    }
 
     return {
       id: media.id,
-      downloadUrl:
-        signedUrl ||
-        `https://supabase.co/storage/v1/object/${bucket}/${media.storagePath}`,
+      downloadUrl: signedUrl,
       filename: media.originalFilename,
       mimeType: media.mimeType,
     };
@@ -140,14 +178,19 @@ export class MediaService {
       throw new NotFoundException('Media asset not found.');
     }
 
-    // soft delete record in DB
+    const bucket =
+      media.bucketName || process.env.STORAGE_BUCKET_NAME || 'study-materials';
+    const storageDeleted = await this.storageService.deleteFile(
+      bucket,
+      media.storagePath,
+    );
+
+    // Soft delete metadata record in DB
     await this.prisma.mediaFile.update({
       where: { id },
       data: { deletedAt: new Date() },
     });
 
-    // Mock storage API call: s3Client.send(new DeleteObjectCommand({ Bucket: media.bucketName, Key: media.storagePath }))
-
-    return { id, deleted: true };
+    return { id, deleted: true, storageDeleted };
   }
 }

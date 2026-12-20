@@ -8,6 +8,7 @@ import { LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useTenantStore } from '@/store/useTenantStore';
 import { authService } from '@/services/auth.service';
+import { clearAuthStorage } from '@/config/api.config';
 import { NAVIGATION_ITEMS } from '@/config/navigation';
 
 export interface SidebarProps {
@@ -36,9 +37,7 @@ export function Sidebar({ onClose, isMobileDrawer = false }: SidebarProps = {}) 
       await authService.logout(token).catch(() => {});
     }
     logout();
-    localStorage.clear();
-    sessionStorage.clear();
-    document.cookie = 'mock-auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    clearAuthStorage();
     router.push('/login');
   };
 
@@ -76,7 +75,11 @@ export function Sidebar({ onClose, isMobileDrawer = false }: SidebarProps = {}) 
       {/* Navigation menu list */}
       <nav className="flex-1 overflow-y-auto px-4 py-6 flex flex-col gap-1.5 scrollbar-thin">
         {menuItems.map((item, idx) => {
-          const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href + '/'));
+          const portalRoots = ['/admin', '/student', '/teacher', '/super-admin'];
+          const isActive =
+            pathname === item.href ||
+            (!portalRoots.includes(item.href) &&
+              pathname.startsWith(item.href + '/'));
           
           // Dynamically fetch Lucide Icon matching its configure name
           const LucideIcon = (LucideIcons as any)[item.icon] || LucideIcons.BookOpen;

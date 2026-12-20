@@ -15,7 +15,14 @@ import { lmsService, StudyMaterialItem } from '@/services/lms.service';
 import { attendanceService, StudentSubjectWiseAttendanceReport } from '@/services/attendance.service';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
-import { API_BASE_URL, getSubdomain, getAuthToken } from '@/config/api.config';
+import {
+  API_BASE_URL,
+  getSubdomain,
+  getAuthToken,
+  safeExternalUrl,
+  clearAuthStorage,
+} from '@/config/api.config';
+import { authService } from '@/services/auth.service';
 
 import { assignmentService, AssignmentItem } from '@/services/assignment.service';
 import { liveClassService, LiveClass } from '@/services/live-class.service';
@@ -66,10 +73,11 @@ export default function StudentDashboard() {
     setOpeningMaterialId(materialId);
     try {
       const accessData = await lmsService.getMaterialAccessUrl(materialId);
-      if (accessData?.url) {
-        window.open(accessData.url, '_blank', 'noopener,noreferrer');
+      const safeUrl = safeExternalUrl(accessData?.url);
+      if (safeUrl) {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer');
       } else {
-        throw new Error('Material access URL was not returned.');
+        throw new Error('Material access URL was invalid or not returned.');
       }
     } catch (err: any) {
       toast('Unable to Open File', err.message || 'Unable to open this study material. Please try again.', 'error');
@@ -307,11 +315,13 @@ export default function StudentDashboard() {
           )}
           <Button 
             variant="secondary" 
-            onClick={() => {
+            onClick={async () => {
+              const activeTok = getAuthToken();
+              if (activeTok) {
+                await authService.logout(activeTok).catch(() => {});
+              }
               logout();
-              localStorage.removeItem('auth-user');
-              localStorage.removeItem('auth-role');
-              document.cookie = 'mock-auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+              clearAuthStorage();
               router.push('/login');
             }} 
             className="h-10 gap-2 shrink-0 cursor-pointer"

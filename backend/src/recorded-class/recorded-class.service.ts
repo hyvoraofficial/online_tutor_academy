@@ -33,19 +33,24 @@ export class RecordedClassService {
     user: any,
     dto: CreateUploadUrlDto,
   ) {
-    const fileExt = dto.filename.split('.').pop()?.toLowerCase() || 'mp4';
-    
-    // Validate extensions based on purpose
-    if (dto.purpose === 'video') {
-      const allowedVideoExts = ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'];
-      if (!allowedVideoExts.includes(fileExt)) {
-        throw new BadRequestException(
-          `Unsupported video format .${fileExt}. Supported formats: MP4, WebM, MOV, MKV, AVI, M4V`,
-        );
-      }
+    const rawExt = (dto.filename.split('.').pop() || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+
+    const allowedByPurpose: Record<string, string[]> = {
+      video: ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v'],
+      thumbnail: ['jpg', 'jpeg', 'png', 'webp'],
+      resource: ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'png', 'jpg', 'jpeg'],
+    };
+
+    const allowedExts = allowedByPurpose[dto.purpose];
+    if (!allowedExts || !rawExt || !allowedExts.includes(rawExt)) {
+      throw new BadRequestException(
+        `Unsupported file extension ".${rawExt || 'unknown'}" for purpose "${dto.purpose}".`,
+      );
     }
 
-    const cleanFileName = `${Date.now()}_${randomUUID().substring(0, 8)}.${fileExt}`;
+    const cleanFileName = `${Date.now()}_${randomUUID().substring(0, 8)}.${rawExt}`;
     const storagePath = `academies/${academyId}/recorded-classes/${dto.purpose}/${cleanFileName}`;
 
     const signedData = await this.storageService.createSignedUploadUrl(
@@ -53,12 +58,17 @@ export class RecordedClassService {
       storagePath,
     );
 
+    if (!signedData?.signedUrl) {
+      throw new BadRequestException(
+        'Unable to generate signed upload URL from storage backend.',
+      );
+    }
+
     return {
       storagePath,
       bucket: 'study-materials',
-      signedUrl: signedData?.signedUrl || null,
-      token: signedData?.token || null,
-      publicOrResolvedUrl: `${this.storageService.getBaseUrl()}/storage/v1/object/public/study-materials/${storagePath}`,
+      signedUrl: signedData.signedUrl,
+      token: signedData.token || null,
       maxSizeBytes: 2147483648, // 2GB limit for recorded class uploads
     };
   }
@@ -138,6 +148,26 @@ export class RecordedClassService {
 
     // Tenant & Hierarchy Validation
     await this.validateHierarchy(academyId, courseId, batchId, subjectId, teacherId);
+
+    // Reject cross-tenant storagePath or mediaFileId/thumbnailId references
+    if (storagePath && !this.isAllowedTenantStoragePath(academyId, storagePath)) {
+      throw new ForbiddenException(
+        'storagePath must belong to the current academy storage namespace.',
+      );
+    }
+    for (const refId of [mediaFileId, thumbnailId, ...resources.map((r) => r.mediaFileId)]) {
+      if (refId) {
+        const asset = await this.prisma.mediaFile.findFirst({
+          where: { id: refId, academyId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!asset) {
+          throw new BadRequestException(
+            'Referenced media file does not exist in this academy.',
+          );
+        }
+      }
+    }
 
     const recordedClass = await this.prisma.recordedClass.create({
       data: {
@@ -256,12 +286,13 @@ export class RecordedClassService {
         };
       }
     } else if (user.role === 'TEACHER') {
-      const teacher = await this.prisma.teacher.findUnique({
-        where: { userId: user.id },
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { userId: user.id, academyId, deletedAt: null },
       });
-      if (teacher) {
-        where.teacherId = teacher.id;
+      if (!teacher) {
+        return { data: [], meta: { total: 0, page, limit, totalPages: 0 } };
       }
+      where.teacherId = teacher.id;
       if (status && status !== 'all') {
         where.status = status;
       }
@@ -273,8 +304,11 @@ export class RecordedClassService {
       }
     }
 
-    if (courseId) where.courseId = courseId;
-    if (batchId) where.batchId = batchId;
+    // Never allow students to override their enforced courseId / batchId filters
+    if (user.role !== 'STUDENT') {
+      if (courseId) where.courseId = courseId;
+      if (batchId) where.batchId = batchId;
+    }
     if (subjectId) where.subjectId = subjectId;
     if (liveClassId) where.liveClassId = liveClassId;
     if (chapter) where.chapter = { contains: chapter, mode: 'insensitive' };
@@ -372,6 +406,18 @@ export class RecordedClassService {
 
     if (!recordedClass) {
       throw new NotFoundException('Recorded class not found.');
+    }
+
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { userId: user.id, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!teacher || teacher.id !== recordedClass.teacherId) {
+        throw new ForbiddenException(
+          'Not authorized to access this lecture.',
+        );
+      }
     }
 
     // Role checks
@@ -582,6 +628,16 @@ export class RecordedClassService {
       throw new NotFoundException('Recorded class not found.');
     }
 
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { userId: user.id, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!teacher || teacher.id !== lecture.teacherId) {
+        throw new ForbiddenException('Not authorized to archive this lecture.');
+      }
+    }
+
     return this.prisma.recordedClass.update({
       where: { id },
       data: { status: 'archived' },
@@ -640,13 +696,21 @@ export class RecordedClassService {
       throw new NotFoundException('Recorded class not found.');
     }
 
-    const duration = recordedClass.durationSeconds || 1;
-    let percentage = (dto.watchedSeconds / duration) * 100;
-    if (percentage > 100) percentage = 100;
-    if (percentage < 0) percentage = 0;
+    if (
+      recordedClass.status !== 'published' ||
+      (student.batchId && recordedClass.batchId !== student.batchId)
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to record progress for this lecture.',
+      );
+    }
 
-    const shouldMarkCompleted =
-      dto.completed === true || percentage >= 90;
+    const duration = recordedClass.durationSeconds || 1;
+    let percentage = (Math.max(0, dto.watchedSeconds) / duration) * 100;
+    if (percentage > 100) percentage = 100;
+
+    // Compute completion server-side from actual watched percentage
+    const shouldMarkCompleted = percentage >= 90;
 
     const progress = await this.prisma.recordedClassProgress.upsert({
       where: {
@@ -720,6 +784,18 @@ export class RecordedClassService {
 
     if (!recordedClass) {
       throw new NotFoundException('Recorded class not found.');
+    }
+
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { userId: user.id, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!teacher || teacher.id !== recordedClass.teacherId) {
+        throw new ForbiddenException(
+          'Not authorized to view analytics for this lecture.',
+        );
+      }
     }
 
     const progressRecords = await this.prisma.recordedClassProgress.findMany({
@@ -811,35 +887,63 @@ export class RecordedClassService {
     }
   }
 
+  private isAllowedTenantStoragePath(academyId: string, storagePath: string): boolean {
+    if (!storagePath || storagePath.includes('..') || storagePath.includes('\\')) {
+      return false;
+    }
+    const clean = storagePath.replace(/^\/+/, '').replace(/^study-materials\//, '');
+    return (
+      clean.startsWith(`academies/${academyId}/`) ||
+      clean.startsWith(`${academyId}/`)
+    );
+  }
+
   private async enrichPlaybackUrls(recordedClass: any) {
     if (!recordedClass) return null;
 
+    const academyId = recordedClass.academyId;
     let playbackUrl = recordedClass.videoUrl || null;
     let resolvedThumbnailUrl = recordedClass.thumbnailUrl || null;
 
-    // Resolve storagePath if provided
+    // Resolve storagePath only if scoped to this academy's storage prefix
     if (recordedClass.storagePath) {
-      playbackUrl = await this.recordingProvider.getPlaybackUrl(
-        recordedClass.storagePath,
-      );
+      if (this.isAllowedTenantStoragePath(academyId, recordedClass.storagePath)) {
+        playbackUrl = await this.recordingProvider.getPlaybackUrl(
+          recordedClass.storagePath,
+        );
+      } else {
+        playbackUrl = null;
+      }
     } else if (playbackUrl && !playbackUrl.startsWith('http')) {
-      playbackUrl = await this.recordingProvider.getPlaybackUrl(playbackUrl);
+      if (this.isAllowedTenantStoragePath(academyId, playbackUrl)) {
+        playbackUrl = await this.recordingProvider.getPlaybackUrl(playbackUrl);
+      } else {
+        playbackUrl = null;
+      }
     }
 
     if (resolvedThumbnailUrl && !resolvedThumbnailUrl.startsWith('http')) {
-      resolvedThumbnailUrl = await this.recordingProvider.getThumbnail(
-        resolvedThumbnailUrl,
-      );
+      if (this.isAllowedTenantStoragePath(academyId, resolvedThumbnailUrl)) {
+        resolvedThumbnailUrl = await this.recordingProvider.getThumbnail(
+          resolvedThumbnailUrl,
+        );
+      } else {
+        resolvedThumbnailUrl = null;
+      }
     }
 
-    // Resolve attached resources signed URLs
+    // Resolve attached resources signed URLs (tenant-scoped only)
     let resources = recordedClass.resources;
     if (resources && Array.isArray(resources)) {
       resources = await Promise.all(
         resources.map(async (res: any) => {
           let resourceUrl = res.url;
           if (resourceUrl && !resourceUrl.startsWith('http')) {
-            resourceUrl = await this.recordingProvider.getPlaybackUrl(resourceUrl);
+            if (this.isAllowedTenantStoragePath(academyId, resourceUrl)) {
+              resourceUrl = await this.recordingProvider.getPlaybackUrl(resourceUrl);
+            } else {
+              resourceUrl = null;
+            }
           }
           return {
             ...res,

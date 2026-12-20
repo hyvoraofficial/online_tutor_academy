@@ -125,7 +125,7 @@ export class AssignmentController {
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
-  @RequirePermissions('assignments:create')
+  @RequirePermissions('submissions:submit')
   @ApiOperation({ summary: 'Submit assignment work (Student only)' })
   @ApiParam({ name: 'id', description: 'Assignment UUID' })
   async submit(
@@ -147,7 +147,7 @@ export class AssignmentController {
   }
 
   @Get(':id/submissions')
-  @RequirePermissions('assignments:read')
+  @RequirePermissions('submissions:read')
   @ApiOperation({
     summary: 'List student submissions details for review (Teacher/Admin)',
   })

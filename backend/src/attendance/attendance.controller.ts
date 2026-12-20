@@ -65,7 +65,7 @@ export class AttendanceController {
   }
 
   @Get('students')
-  @RequirePermissions('attendance:read')
+  @RequirePermissions('attendance:create')
   @ApiOperation({
     summary: 'Retrieve student attendance report for specific day and batch',
   })
@@ -112,6 +112,7 @@ export class AttendanceController {
       studentId,
       parseInt(year, 10),
       parseInt(month, 10),
+      req.user,
     );
     return {
       success: true,
@@ -133,6 +134,7 @@ export class AttendanceController {
     const data = await this.attendanceService.getStudentSubjectWiseAttendance(
       req.tenant.id,
       studentId,
+      req.user,
     );
     return {
       success: true,
@@ -213,7 +215,7 @@ export class AttendanceController {
   // ==========================================
 
   @Get('analytics')
-  @RequirePermissions('attendance:read')
+  @RequirePermissions('attendance:create')
   @ApiOperation({
     summary: 'Retrieve present rate analytics statistics for batch charts',
   })

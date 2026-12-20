@@ -11,6 +11,7 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -123,6 +124,7 @@ export class FinanceController {
     const data = await this.financeService.findAllAllocations(
       req.tenant.id,
       studentId,
+      req.user,
     );
     return {
       success: true,
@@ -138,8 +140,15 @@ export class FinanceController {
   @RequirePermissions('payments:read')
   @ApiOperation({ summary: 'Get details of specific fee allocation profile' })
   @ApiParam({ name: 'id', description: 'Fee Allocation UUID' })
-  async findOneAllocation(@Req() req: any, @Param('id') id: string) {
-    const data = await this.financeService.findOneAllocation(req.tenant.id, id);
+  async findOneAllocation(
+    @Req() req: any,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const data = await this.financeService.findOneAllocation(
+      req.tenant.id,
+      id,
+      req.user,
+    );
     return {
       success: true,
       data,
@@ -207,7 +216,7 @@ export class FinanceController {
   @ApiBearerAuth()
   @ApiHeader({ name: 'X-Academy-Subdomain', required: true })
   @UseGuards(TenantGuard, JwtAuthGuard, RbacGuard)
-  @RequirePermissions('payments:create')
+  @RequirePermissions('fees:manage')
   @ApiOperation({
     summary: 'Record offline fee payments cheque/cash (Admin only)',
   })
@@ -231,8 +240,12 @@ export class FinanceController {
   @RequirePermissions('payments:read')
   @ApiOperation({ summary: 'Retrieve unique PDF receipt metadata' })
   @ApiParam({ name: 'id', description: 'Payment realized UUID' })
-  async getReceipt(@Req() req: any, @Param('id') id: string) {
-    const data = await this.financeService.getReceipt(req.tenant.id, id);
+  async getReceipt(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
+    const data = await this.financeService.getReceipt(
+      req.tenant.id,
+      id,
+      req.user,
+    );
     return {
       success: true,
       data,
@@ -249,11 +262,12 @@ export class FinanceController {
   @ApiParam({ name: 'studentId', description: 'Student UUID' })
   async getPaymentHistory(
     @Req() req: any,
-    @Param('studentId') studentId: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
   ) {
     const data = await this.financeService.getPaymentHistory(
       req.tenant.id,
       studentId,
+      req.user,
     );
     return {
       success: true,

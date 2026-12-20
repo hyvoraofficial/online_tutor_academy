@@ -16,10 +16,10 @@ export class TenantGuard implements CanActivate {
 
     // Extract subdomain from header, query parameter, or host header
     let subdomain =
-      request.headers['x-academy-subdomain'] ||
-      request.query?.subdomain ||
-      request.query?.tenant ||
-      request.query?.x_subdomain;
+      (request.headers['x-academy-subdomain'] as string) ||
+      (request.query?.subdomain as string) ||
+      (request.query?.tenant as string) ||
+      (request.query?.x_subdomain as string);
 
     // Fallback resolution from Host header (e.g., demo.hyvora.com)
     if (!subdomain && request.headers.host) {
@@ -30,32 +30,30 @@ export class TenantGuard implements CanActivate {
       }
     }
 
-    // Default fallback to 'hyvora' for direct browser links / downloads if unprovided
-    if (!subdomain) {
-      subdomain = process.env.DEFAULT_TENANT_SUBDOMAIN || 'hyvora';
+    if (typeof subdomain === 'string') {
+      subdomain = subdomain.trim().toLowerCase();
     }
 
-    // In a multi-tenant environment, the platform-level queries skip tenant restrictions (e.g. super-admin)
+    if (!subdomain) {
+      throw new BadRequestException(
+        'Tenant subdomain header (X-Academy-Subdomain) is required.',
+      );
+    }
+
+    // Platform context is strictly enforced to SUPER_ADMIN in AuthService and RbacGuard
     if (subdomain === 'platform' || subdomain === 'platform-global') {
       request.tenant = { id: 'platform', name: 'HYVORA Platform' };
       return true;
     }
 
-    // Fetch matching Academy to assert presence and check status
-    let academy = await this.prisma.academy.findUnique({
-      where: { subdomain },
+    // Fetch matching active, non-deleted Academy (never fall back to another tenant)
+    const academy = await this.prisma.academy.findFirst({
+      where: { subdomain, deletedAt: null },
     });
-
-    // Fallback: If tenant subdomain is not found, fallback to primary default active tenant ('hyvora' or first active academy)
-    if (!academy) {
-      academy = await this.prisma.academy.findFirst({
-        where: { status: 'active', deletedAt: null },
-      });
-    }
 
     if (!academy) {
       throw new NotFoundException(
-        `Academy tenant with subdomain "${subdomain}" not registered on HYVORA.`,
+        `Academy tenant with subdomain "${subdomain}" not found.`,
       );
     }
 

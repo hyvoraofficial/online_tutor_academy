@@ -158,13 +158,17 @@ export class LmsController {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 10;
 
-    const data = await this.lmsService.findAllMaterials(req.tenant.id, {
-      search,
-      subjectId,
-      batchId,
-      page: pageNum,
-      limit: limitNum,
-    });
+    const data = await this.lmsService.findAllMaterials(
+      req.tenant.id,
+      {
+        search,
+        subjectId,
+        batchId,
+        page: pageNum,
+        limit: limitNum,
+      },
+      req.user,
+    );
 
     return {
       success: true,
@@ -203,7 +207,12 @@ export class LmsController {
     @Param('id') id: string,
     @Res() res: any,
   ) {
-    return this.lmsService.downloadMaterialFile(req.tenant.id, id, res);
+    return this.lmsService.downloadMaterialFile(
+      req.tenant.id,
+      req.user,
+      id,
+      res,
+    );
   }
 
   @Get('materials/:id')

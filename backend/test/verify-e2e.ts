@@ -3,16 +3,19 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
 
-const dbUrl =
-  process.env.DATABASE_URL ||
-  'postgresql://postgres.krewbjxfqyngxbwfsgfc:HYVORA_EduERP@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true';
+const dbUrl = process.env.DATABASE_URL;
+if (!dbUrl) {
+  throw new Error('DATABASE_URL environment variable is required to run verify-e2e.ts');
+}
 const isRemote =
   dbUrl.includes('supabase') ||
   dbUrl.includes('aws') ||
   dbUrl.includes('pooler');
 const pool = new Pool({
   connectionString: dbUrl,
-  ssl: isRemote ? { rejectUnauthorized: false } : undefined,
+  ssl: isRemote
+    ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+    : undefined,
 });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });

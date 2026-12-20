@@ -10,6 +10,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -27,7 +28,10 @@ import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../common/guards/rbac.guard';
-import { RequirePermissions } from '../common/decorators/permissions.decorator';
+import {
+  RequirePermissions,
+  SuperAdminOnly,
+} from '../common/decorators/permissions.decorator';
 
 @ApiTags('Academy Management')
 @ApiBearerAuth()
@@ -69,9 +73,25 @@ export class AcademyController {
     };
   }
 
-  // 3. Super Admin: List all academies
+  // 3. Super Admin: Platform Dashboard Stats
+  @Get('platform/stats')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
+  @RequirePermissions('academies:manage')
+  @ApiOperation({ summary: 'Super-Admin: Real database platform metrics' })
+  async getPlatformStats() {
+    const data = await this.academyService.getPlatformStats();
+    return {
+      success: true,
+      data,
+      message: 'Platform metrics fetched successfully.',
+    };
+  }
+
+  // 4. Super Admin: List all academies
   @Get()
   @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
   @RequirePermissions('academies:manage')
   @ApiOperation({ summary: 'Super-Admin: List all registered academies' })
   async findAll() {
@@ -86,10 +106,11 @@ export class AcademyController {
   // 4. Super Admin: Fetch specific academy details
   @Get(':id')
   @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
   @RequirePermissions('academies:manage')
   @ApiOperation({ summary: 'Super-Admin: Retrieve specific academy details' })
   @ApiParam({ name: 'id', description: 'Academy institution UUID' })
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
     const data = await this.academyService.findOne(id);
     return {
       success: true,
@@ -102,6 +123,7 @@ export class AcademyController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
   @RequirePermissions('academies:manage')
   @ApiOperation({ summary: 'Super-Admin: Provision a new academy instance' })
   async create(@Body() dto: CreateAcademyDto) {
@@ -116,13 +138,14 @@ export class AcademyController {
   // 6. Super Admin: Update status
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
   @RequirePermissions('academies:manage')
   @ApiOperation({
     summary: 'Super-Admin: Update academy operational status (active/inactive)',
   })
   @ApiParam({ name: 'id', description: 'Academy institution UUID' })
   async updateStatus(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAcademyStatusDto,
   ) {
     const data = await this.academyService.updateStatus(id, dto);
@@ -137,11 +160,12 @@ export class AcademyController {
   @Post(':id/subscriptions')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
   @RequirePermissions('subscriptions:manage')
   @ApiOperation({ summary: 'Super-Admin: Update billing plan for academy' })
   @ApiParam({ name: 'id', description: 'Academy institution UUID' })
   async addSubscription(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateSubscriptionDto,
   ) {
     const data = await this.academyService.addSubscription(id, dto);
@@ -155,10 +179,11 @@ export class AcademyController {
   // 8. Super Admin: Remove academy
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RbacGuard)
+  @SuperAdminOnly()
   @RequirePermissions('academies:manage')
   @ApiOperation({ summary: 'Super-Admin: De-provision an academy instance' })
   @ApiParam({ name: 'id', description: 'Academy institution UUID' })
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
     const data = await this.academyService.remove(id);
     return {
       success: true,

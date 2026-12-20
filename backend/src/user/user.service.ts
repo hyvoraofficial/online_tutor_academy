@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -135,16 +136,26 @@ export class UserService {
       );
     }
 
-    // Lookup specified roles within academy space or globally
+    // Normalize and disallow tenant-level assignment of global platform SUPER_ADMIN role
+    const normalizedCodes = Array.from(
+      new Set(dto.roleCodes.map((c) => c.toUpperCase())),
+    );
+    if (normalizedCodes.includes('SUPER_ADMIN')) {
+      throw new ForbiddenException(
+        'Cannot assign SUPER_ADMIN role through tenant user management.',
+      );
+    }
+
+    // Lookup specified roles within academy space or non-platform global system roles
     const roles = await this.prisma.role.findMany({
       where: {
-        code: { in: dto.roleCodes },
+        code: { in: normalizedCodes },
         OR: [{ academyId }, { academyId: null }],
         deletedAt: null,
       },
     });
 
-    if (roles.length !== dto.roleCodes.length) {
+    if (roles.length !== normalizedCodes.length) {
       throw new BadRequestException(
         'One or more of the specified role codes is invalid.',
       );
@@ -238,6 +249,15 @@ export class UserService {
   }
 
   async assignRoles(academyId: string, userId: string, roleCodes: string[]) {
+    const normalizedCodes = Array.from(
+      new Set(roleCodes.map((c) => c.toUpperCase())),
+    );
+    if (normalizedCodes.includes('SUPER_ADMIN')) {
+      throw new ForbiddenException(
+        'Cannot assign SUPER_ADMIN role through tenant user management.',
+      );
+    }
+
     const user = await this.prisma.user.findFirst({
       where: { id: userId, academyId, deletedAt: null },
     });
@@ -248,13 +268,13 @@ export class UserService {
 
     const roles = await this.prisma.role.findMany({
       where: {
-        code: { in: roleCodes },
+        code: { in: normalizedCodes },
         OR: [{ academyId }, { academyId: null }],
         deletedAt: null,
       },
     });
 
-    if (roles.length !== roleCodes.length) {
+    if (roles.length !== normalizedCodes.length) {
       throw new BadRequestException(
         'One or more of the specified role codes is invalid.',
       );
@@ -269,18 +289,25 @@ export class UserService {
         data: { deletedAt: now },
       });
 
-      // Insert new user role mappings
-      const mappings = roles.map((r: any) => ({
-        academyId,
-        userId,
-        roleId: r.id,
-      }));
+      // Upsert each mapping to restore soft-deleted rows without violating unique constraint
+      for (const r of roles) {
+        await tx.userRole.upsert({
+          where: {
+            userId_roleId: {
+              userId,
+              roleId: r.id,
+            },
+          },
+          update: { deletedAt: null, academyId },
+          create: {
+            academyId,
+            userId,
+            roleId: r.id,
+          },
+        });
+      }
 
-      await tx.userRole.createMany({
-        data: mappings,
-      });
-
-      return { userId, roles: roleCodes };
+      return { userId, roles: normalizedCodes };
     });
   }
 
@@ -304,17 +331,24 @@ export class UserService {
   }
 
   async createRole(academyId: string, dto: CreateRoleDto) {
+    const normalizedCode = dto.code.trim().toUpperCase();
+    const reservedCodes = ['SUPER_ADMIN', 'ACADEMY_ADMIN'];
+    if (reservedCodes.includes(normalizedCode)) {
+      throw new ForbiddenException(
+        `Role code "${normalizedCode}" is reserved and cannot be created as a custom role.`,
+      );
+    }
+
     const roleExists = await this.prisma.role.findFirst({
       where: {
         academyId,
-        code: dto.code,
-        deletedAt: null,
+        code: normalizedCode,
       },
     });
 
     if (roleExists) {
       throw new BadRequestException(
-        `Role with code "${dto.code}" is already defined in this Academy.`,
+        `Role with code "${normalizedCode}" is already defined in this Academy.`,
       );
     }
 
@@ -324,7 +358,7 @@ export class UserService {
         data: {
           academyId,
           name: dto.name,
-          code: dto.code.toUpperCase(),
+          code: normalizedCode,
           description: dto.description,
           isSystem: false,
         },
@@ -391,16 +425,23 @@ export class UserService {
         data: { deletedAt: now },
       });
 
-      // Insert new mappings
-      const mappings = permissions.map((p: any) => ({
-        academyId,
-        roleId,
-        permissionId: p.id,
-      }));
-
-      await tx.rolePermission.createMany({
-        data: mappings,
-      });
+      // Upsert each mapping to avoid unique constraint collision on re-assignment
+      for (const p of permissions) {
+        await tx.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId,
+              permissionId: p.id,
+            },
+          },
+          update: { deletedAt: null, academyId },
+          create: {
+            academyId,
+            roleId,
+            permissionId: p.id,
+          },
+        });
+      }
 
       return { roleId, permissions: permissionCodes };
     });

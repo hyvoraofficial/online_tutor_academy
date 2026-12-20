@@ -1,74 +1,91 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import * as ws from 'ws';
 
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   private supabaseClient: SupabaseClient | null = null;
-  private supabaseBaseUrl: string = 'https://krewbjxfqyngxbwfsgfc.supabase.co';
+  private supabaseBaseUrl: string | null = null;
+  private readonly verifiedBuckets = new Set<string>();
 
   constructor() {
     this.initSupabaseClient();
   }
 
   private initSupabaseClient() {
-    let supabaseUrl =
+    const supabaseUrl =
       process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    let supabaseKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_KEY ||
-      process.env.SUPABASE_ANON_KEY;
+    const supabaseKey =
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
 
-    // Auto-derive Supabase URL from DATABASE_URL if not explicitly set in environment
-    if (!supabaseUrl && process.env.DATABASE_URL) {
-      const match = process.env.DATABASE_URL.match(/postgres\.([a-z0-9]+):/);
-      if (match && match[1]) {
-        supabaseUrl = `https://${match[1]}.supabase.co`;
-      }
-    }
-
-    if (supabaseUrl) {
-      this.supabaseBaseUrl = supabaseUrl;
-    }
-
-    // Default public anon key fallback for storage operations if service key is unconfigured
-    if (!supabaseKey) {
-      supabaseKey =
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtyZXdia2pmcXluZ3hid2ZzZ2ZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MjAyMDAwMDAwMH0.dummy_key';
+    if (!supabaseUrl || !supabaseKey) {
+      this.logger.warn(
+        'Supabase Storage is not configured: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY environment variables are required for storage operations.',
+      );
+      return;
     }
 
     try {
+      new URL(supabaseUrl);
+      this.supabaseBaseUrl = supabaseUrl.replace(/\/+$/, '');
       this.supabaseClient = createClient(this.supabaseBaseUrl, supabaseKey, {
         auth: { persistSession: false },
-        realtime: { transport: ws as any },
       });
       this.logger.log(
         `Supabase Storage client initialized for URL: ${this.supabaseBaseUrl}`,
       );
     } catch (err: any) {
+      this.supabaseClient = null;
+      this.supabaseBaseUrl = null;
       this.logger.error(
         `Failed to initialize Supabase Storage client: ${err.message}`,
       );
     }
   }
 
+  private sanitizeStoragePath(bucket: string, storagePath: string): string {
+    if (!storagePath || typeof storagePath !== 'string') {
+      throw new Error('Invalid storage path.');
+    }
+    if (storagePath.includes('\0') || storagePath.includes('\\')) {
+      throw new Error('Invalid characters in storage path.');
+    }
+    let cleanPath = storagePath.replace(/^\/+/, '');
+    if (cleanPath.startsWith(`${bucket}/`)) {
+      cleanPath = cleanPath.substring(bucket.length + 1);
+    }
+    const segments = cleanPath.split('/');
+    if (segments.some((s) => s === '..' || s === '.' || s === '')) {
+      throw new Error('Path traversal or empty segments are not permitted in storage path.');
+    }
+    return cleanPath;
+  }
+
+  private requireClient(): SupabaseClient {
+    if (!this.supabaseClient) {
+      throw new InternalServerErrorException(
+        'File storage service is not configured. Please set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
+      );
+    }
+    return this.supabaseClient;
+  }
+
   public getClient(): SupabaseClient | null {
     return this.supabaseClient;
   }
 
-  public getBaseUrl(): string {
+  public getBaseUrl(): string | null {
     return this.supabaseBaseUrl;
   }
 
   /**
-   * Ensure bucket exists and is properly configured
+   * Ensure bucket exists and cache verified bucket names in memory
    */
   async ensureBucket(
     bucketName: string = 'study-materials',
     isPublic: boolean = false,
   ): Promise<void> {
-    if (!this.supabaseClient) return;
+    if (!this.supabaseClient || this.verifiedBuckets.has(bucketName)) return;
     try {
       const { data: buckets } = await this.supabaseClient.storage.listBuckets();
       const exists = buckets?.some((b) => b.name === bucketName);
@@ -81,6 +98,7 @@ export class StorageService {
           `Created Supabase storage bucket "${bucketName}" (public: ${isPublic})`,
         );
       }
+      this.verifiedBuckets.add(bucketName);
     } catch (err: any) {
       this.logger.warn(
         `ensureBucket check for "${bucketName}": ${err.message}`,
@@ -89,7 +107,7 @@ export class StorageService {
   }
 
   /**
-   * Upload binary buffer to Supabase Storage bucket
+   * Upload binary buffer to private Supabase Storage bucket
    */
   async uploadFile(
     bucket: string,
@@ -97,25 +115,16 @@ export class StorageService {
     fileBuffer: Buffer,
     contentType: string,
   ): Promise<{ path: string; fullPath: string }> {
-    if (!this.supabaseClient) {
-      this.logger.warn(
-        `Storage client unavailable. Preserving path metadata: ${storagePath}`,
-      );
-      return { path: storagePath, fullPath: `${bucket}/${storagePath}` };
-    }
-
+    const client = this.requireClient();
     await this.ensureBucket(bucket, false);
 
-    // Sanitize storage path by removing duplicate bucket prefix if present
-    const cleanPath = storagePath.startsWith(`${bucket}/`)
-      ? storagePath.substring(bucket.length + 1)
-      : storagePath;
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
 
-    const { data, error } = await this.supabaseClient.storage
+    const { data, error } = await client.storage
       .from(bucket)
       .upload(cleanPath, fileBuffer, {
         contentType,
-        upsert: true,
+        upsert: false,
       });
 
     if (error) {
@@ -138,76 +147,80 @@ export class StorageService {
     bucket: string,
     storagePath: string,
   ): Promise<{ signedUrl: string; path: string; token?: string } | null> {
-    const cleanPath = storagePath.startsWith(`${bucket}/`)
-      ? storagePath.substring(bucket.length + 1)
-      : storagePath;
+    const client = this.requireClient();
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
 
     await this.ensureBucket(bucket, false);
 
-    if (this.supabaseClient) {
-      try {
-        const { data, error } = await this.supabaseClient.storage
-          .from(bucket)
-          .createSignedUploadUrl(cleanPath);
+    try {
+      const { data, error } = await client.storage
+        .from(bucket)
+        .createSignedUploadUrl(cleanPath);
 
-        if (!error && data?.signedUrl) {
-          return {
-            signedUrl: data.signedUrl,
-            path: cleanPath,
-            token: (data as any).token,
-          };
-        }
-      } catch (err: any) {
+      if (!error && data?.signedUrl) {
+        return {
+          signedUrl: data.signedUrl,
+          path: cleanPath,
+          token: (data as any).token,
+        };
+      }
+      if (error) {
         this.logger.warn(
-          `createSignedUploadUrl fallback check for "${cleanPath}": ${err.message}`,
+          `createSignedUploadUrl failed for "${cleanPath}": ${error.message}`,
         );
       }
+    } catch (err: any) {
+      this.logger.warn(
+        `createSignedUploadUrl exception for "${cleanPath}": ${err.message}`,
+      );
     }
 
     return null;
   }
 
   /**
-   * Generate secure pre-signed transient download URL valid for specified seconds
+   * Generate secure pre-signed transient download URL valid for specified seconds.
+   * Never falls back to a public URL for private assets.
    */
   async createSignedUrl(
     bucket: string,
     storagePath: string,
     expiresInSeconds: number = 3600,
   ): Promise<string | null> {
-    // Sanitize storage path
-    const cleanPath = storagePath.startsWith(`${bucket}/`)
-      ? storagePath.substring(bucket.length + 1)
-      : storagePath;
-
-    if (this.supabaseClient) {
-      try {
-        const { data, error } = await this.supabaseClient.storage
-          .from(bucket)
-          .createSignedUrl(cleanPath, expiresInSeconds);
-
-        if (data?.signedUrl) {
-          return data.signedUrl;
-        }
-      } catch (err: any) {
-        this.logger.warn(
-          `createSignedUrl check for "${cleanPath}": ${err.message}`,
-        );
-      }
+    if (!this.supabaseClient) {
+      return null;
     }
 
-    // Direct resolution fallback to valid Supabase project storage endpoint
-    return `${this.supabaseBaseUrl}/storage/v1/object/public/${bucket}/${cleanPath}`;
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
+
+    try {
+      const { data, error } = await this.supabaseClient.storage
+        .from(bucket)
+        .createSignedUrl(cleanPath, expiresInSeconds);
+
+      if (!error && data?.signedUrl) {
+        return data.signedUrl;
+      }
+      if (error) {
+        this.logger.warn(
+          `createSignedUrl failed for "${cleanPath}": ${error.message}`,
+        );
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `createSignedUrl exception for "${cleanPath}": ${err.message}`,
+      );
+    }
+
+    return null;
   }
 
   /**
    * Delete object from Supabase Storage
    */
   async deleteFile(bucket: string, storagePath: string): Promise<boolean> {
-    if (!this.supabaseClient) return true;
-    const cleanPath = storagePath.startsWith(`${bucket}/`)
-      ? storagePath.substring(bucket.length + 1)
-      : storagePath;
+    if (!this.supabaseClient) return false;
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
 
     try {
       const { error } = await this.supabaseClient.storage

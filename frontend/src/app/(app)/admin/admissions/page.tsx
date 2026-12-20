@@ -49,24 +49,6 @@ export default function AdmissionsPage() {
 
   const availableBranches = branches.length > 0 ? branches : globalBranches;
 
-  // Load branches on mount directly from database API
-  React.useEffect(() => {
-    const loadBranches = async () => {
-      setIsLoadingDropdowns(true);
-      try {
-        const res = await branchService.findAll('', '', 1, 100);
-        if (res.branches && res.branches.length > 0) {
-          setBranches(res.branches);
-        }
-      } catch (err) {
-        console.error('Failed to load branches:', err);
-      } finally {
-        setIsLoadingDropdowns(false);
-      }
-    };
-    loadBranches();
-  }, []);
-
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
   const [phone, setPhone] = React.useState('');

@@ -80,11 +80,16 @@ export default function FinancePage() {
       let items = data;
       if (search) {
         const query = search.toLowerCase();
-        items = items.filter(a => 
-          a.student?.firstName.toLowerCase().includes(query) || 
-          a.student?.lastName.toLowerCase().includes(query) || 
-          a.student?.admissionNumber.toLowerCase().includes(query)
-        );
+        items = items.filter((a) => {
+          const firstName = (a.student?.user?.firstName || a.student?.firstName || '').toLowerCase();
+          const lastName = (a.student?.user?.lastName || a.student?.lastName || '').toLowerCase();
+          const admissionNumber = (a.student?.admissionNumber || '').toLowerCase();
+          return (
+            firstName.includes(query) ||
+            lastName.includes(query) ||
+            admissionNumber.includes(query)
+          );
+        });
       }
       if (statusFilter) {
         items = items.filter(a => a.status === statusFilter);
@@ -374,8 +379,15 @@ export default function FinancePage() {
               </thead>
               <tbody className="divide-y divide-slate-100 font-bold text-slate-900">
                 {allocations.map((alloc) => {
-                  const studentName = alloc.student ? `${alloc.student.firstName} ${alloc.student.lastName}` : 'Not mapped';
-                  const remaining = Number(alloc.totalAmount) - Number(alloc.paidAmount);
+                  const sFirst = alloc.student?.user?.firstName || alloc.student?.firstName || '';
+                  const sLast = alloc.student?.user?.lastName || alloc.student?.lastName || '';
+                  const studentName = alloc.student ? `${sFirst} ${sLast}`.trim() || 'Student' : 'Not mapped';
+                  const remaining = Math.max(
+                    0,
+                    Number(alloc.totalAmount) -
+                      Number(alloc.discountAmount || 0) -
+                      Number(alloc.paidAmount),
+                  );
                   return (
                     <tr key={alloc.id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-6 py-4">
@@ -594,7 +606,7 @@ export default function FinancePage() {
               Record Offline Payment Collection
             </h3>
             <p className="text-xs text-slate-600 font-extrabold uppercase tracking-wider mb-4">
-              Student: {selectedAllocation.student?.firstName} {selectedAllocation.student?.lastName}
+              Student: {selectedAllocation.student?.user?.firstName || selectedAllocation.student?.firstName || ''} {selectedAllocation.student?.user?.lastName || selectedAllocation.student?.lastName || ''}
             </p>
 
             <form onSubmit={handleCollectFeeSubmit} className="space-y-4">

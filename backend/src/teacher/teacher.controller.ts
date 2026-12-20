@@ -184,7 +184,11 @@ export class TeacherController {
   @ApiOperation({ summary: 'Get teacher leave request histories' })
   @ApiParam({ name: 'id', description: 'Teacher UUID' })
   async findLeaves(@Req() req: any, @Param('id') id: string) {
-    const data = await this.teacherService.findLeaves(req.tenant.id, id);
+    const data = await this.teacherService.findLeaves(
+      req.tenant.id,
+      id,
+      req.user,
+    );
     return {
       success: true,
       data,
@@ -241,7 +245,11 @@ export class TeacherController {
   @ApiOperation({ summary: 'Retrieve teacher salary ledger setup guidelines' })
   @ApiParam({ name: 'id', description: 'Teacher UUID' })
   async getSalary(@Req() req: any, @Param('id') id: string) {
-    const data = await this.teacherService.getSalary(req.tenant.id, id);
+    const data = await this.teacherService.getSalary(
+      req.tenant.id,
+      id,
+      req.user,
+    );
     return {
       success: true,
       data,

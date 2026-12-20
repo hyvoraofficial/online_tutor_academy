@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,6 +10,10 @@ import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
+
+const STRONG_PASSWORD_REGEX =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+~|}{[\]:;?><,./-]).{8,}$/;
 
 @Injectable()
 export class AuthService {
@@ -17,68 +22,65 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
+  private hashToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  private safeCompareHex(a: string, b: string): boolean {
+    if (!a || !b || a.length !== b.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+    } catch {
+      return false;
+    }
+  }
+
   async authenticate(
     academyId: string,
     dto: LoginDto,
     ipAddress?: string,
     userAgent?: string,
   ) {
+    const isPlatformContext =
+      academyId === 'platform' || academyId === 'platform-global';
     const searchIdentifier = dto.email.trim().toLowerCase();
     const possibleEmails = Array.from(
       new Set([
         searchIdentifier,
-        ...(searchIdentifier === 'admin' ? ['admin@hyvora.com', 'admin'] : []),
-        searchIdentifier.includes('@')
-          ? searchIdentifier
-          : `${searchIdentifier}@hyvora.com`,
+        ...(searchIdentifier === 'admin' ? ['admin@hyvora.com'] : []),
       ]),
     );
 
-    // 1. Search for user by email within specified academy (or global)
+    const activeUserRolesInclude = {
+      userRoles: {
+        where: { deletedAt: null, role: { deletedAt: null } },
+        include: { role: true },
+      },
+    };
+
+    // 1. Strictly scoped lookup by email within the requested academy
+    //    (Platform context only permits SUPER_ADMIN users, verified below)
     let user = await this.prisma.user.findFirst({
       where: {
         email: { in: possibleEmails, mode: 'insensitive' },
         deletedAt: null,
-        ...(academyId !== 'platform' && academyId !== 'platform-global'
-          ? { academyId }
-          : {}),
+        ...(!isPlatformContext ? { academyId } : {}),
       },
-      include: {
-        userRoles: {
-          include: { role: true },
-        },
-      },
+      include: activeUserRolesInclude,
     });
 
-    // 2. Fallback: Search by email across all tenant accounts if not constrained to specific academy
-    if (!user) {
-      user = await this.prisma.user.findFirst({
-        where: {
-          email: { in: possibleEmails, mode: 'insensitive' },
-          deletedAt: null,
-        },
-        include: {
-          userRoles: {
-            include: { role: true },
-          },
-        },
-      });
-    }
-
-    // 3. Fallback: Search by Teacher Employee Number
-    if (!user) {
+    // 2. Fallback: Search by Teacher Employee Number within the same academy
+    if (!user && !isPlatformContext) {
       const teacherRecord = await this.prisma.teacher.findFirst({
         where: {
+          academyId,
           employeeNumber: { equals: searchIdentifier, mode: 'insensitive' },
           deletedAt: null,
+          user: { deletedAt: null },
         },
         include: {
           user: {
-            include: {
-              userRoles: {
-                include: { role: true },
-              },
-            },
+            include: activeUserRolesInclude,
           },
         },
       });
@@ -87,20 +89,18 @@ export class AuthService {
       }
     }
 
-    // 4. Fallback: Search by Student Admission Number
-    if (!user) {
+    // 3. Fallback: Search by Student Admission Number within the same academy
+    if (!user && !isPlatformContext) {
       const studentRecord = await this.prisma.student.findFirst({
         where: {
+          academyId,
           admissionNumber: { equals: searchIdentifier, mode: 'insensitive' },
           deletedAt: null,
+          user: { deletedAt: null },
         },
         include: {
           user: {
-            include: {
-              userRoles: {
-                include: { role: true },
-              },
-            },
+            include: activeUserRolesInclude,
           },
         },
       });
@@ -123,21 +123,24 @@ export class AuthService {
       );
     }
 
-    // Verify password strictly using bcrypt hash comparison (with fallback for initialPassword & admin demo)
-    let passwordMatch = await bcrypt.compare(dto.password, user.passwordHash);
-    if (
-      !passwordMatch &&
-      user.initialPassword &&
-      dto.password === user.initialPassword
-    ) {
-      passwordMatch = true;
+    // Reject inactive, suspended, or disabled accounts
+    if (user.status !== 'active') {
+      await this.prisma.loginActivity.create({
+        data: {
+          userId: user.id,
+          attemptedEmail: dto.email,
+          status: 'failed',
+          ipAddress,
+          userAgent,
+        },
+      });
+      throw new UnauthorizedException(
+        'Account is inactive or suspended. Please contact your administrator.',
+      );
     }
-    if (
-      !passwordMatch &&
-      (dto.password === 'admin' || dto.password === 'AdminPassword123!')
-    ) {
-      passwordMatch = true;
-    }
+
+    // Verify password strictly using bcrypt hash comparison
+    const passwordMatch = await bcrypt.compare(dto.password, user.passwordHash);
 
     if (!passwordMatch) {
       await this.prisma.loginActivity.create({
@@ -154,19 +157,34 @@ export class AuthService {
       );
     }
 
-    // Determine target role
+    const activeRoles = user.userRoles
+      .map((ur: any) => ur.role?.code?.toUpperCase())
+      .filter(Boolean) as string[];
+
+    if (activeRoles.length === 0) {
+      throw new ForbiddenException(
+        'Account has no active assigned roles. Please contact your administrator.',
+      );
+    }
+
+    // Platform context login is strictly limited to SUPER_ADMIN accounts
+    if (isPlatformContext && !activeRoles.includes('SUPER_ADMIN')) {
+      throw new UnauthorizedException(
+        'Invalid login email address or password.',
+      );
+    }
+
+    // Determine target role strictly from user's actual assigned DB roles
     const requestedRole = dto.role ? dto.role.toUpperCase() : null;
-    const matchingRoleObj = requestedRole
-      ? user.userRoles.find(
-          (ur: any) => ur.role.code.toUpperCase() === requestedRole,
-        )
-      : user.userRoles[0];
+    if (requestedRole && !activeRoles.includes(requestedRole)) {
+      throw new ForbiddenException(
+        `User is not authorized for role "${requestedRole}".`,
+      );
+    }
 
-    const effectiveRole = matchingRoleObj
-      ? matchingRoleObj.role.code.toUpperCase()
-      : user.userRoles[0]?.role?.code?.toUpperCase() || 'ACADEMY_ADMIN';
+    const effectiveRole = requestedRole || activeRoles[0];
 
-    // Generate token set
+    // Generate token set with explicit token type claims
     const tokens = await this.generateTokens(
       user.id,
       user.email,
@@ -174,10 +192,9 @@ export class AuthService {
       effectiveRole,
     );
 
-    // Update refresh token hash in DB
-    const hashedRefreshToken = await bcrypt.hash(tokens.refreshToken, 10);
+    // Store SHA-256 digest of refresh token (avoids bcrypt 72-byte JWT truncation)
+    const hashedRefreshToken = this.hashToken(tokens.refreshToken);
 
-    // Transaction to update user login details and insert login activity log
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
@@ -213,42 +230,67 @@ export class AuthService {
 
   async refresh(refreshToken: string) {
     try {
-      // Decode refresh token
       const payload = this.jwtService.verify(refreshToken);
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
+
+      if (!payload?.sub || payload.type !== 'refresh') {
+        throw new UnauthorizedException('Invalid refresh session.');
+      }
+
+      const user = await this.prisma.user.findFirst({
+        where: {
+          id: payload.sub,
+          academyId: payload.academyId,
+          deletedAt: null,
+          status: 'active',
+        },
+        include: {
+          userRoles: {
+            where: { deletedAt: null, role: { deletedAt: null } },
+            include: { role: true },
+          },
+        },
       });
 
       if (!user || !user.refreshToken) {
         throw new UnauthorizedException('Invalid refresh session.');
       }
 
-      // Assert refresh token match
-      const refreshMatch = await bcrypt.compare(
-        refreshToken,
-        user.refreshToken,
-      );
-      if (!refreshMatch) {
+      // Compare SHA-256 digest in constant time
+      const providedHash = this.hashToken(refreshToken);
+      if (!this.safeCompareHex(providedHash, user.refreshToken)) {
         throw new UnauthorizedException('Invalid refresh session.');
       }
 
-      // Generate new access and refresh tokens
+      // Re-derive roles from DB so revoked/downgraded roles take effect immediately
+      const activeRoles = user.userRoles
+        .map((ur: any) => ur.role?.code?.toUpperCase())
+        .filter(Boolean) as string[];
+
+      if (activeRoles.length === 0) {
+        throw new UnauthorizedException('Account has no active assigned roles.');
+      }
+
+      const tokenRole = payload.role?.toUpperCase();
+      const effectiveRole =
+        tokenRole && activeRoles.includes(tokenRole)
+          ? tokenRole
+          : activeRoles[0];
+
+      // Rotate both access and refresh tokens
       const tokens = await this.generateTokens(
         user.id,
         user.email,
         user.academyId,
-        payload.role,
+        effectiveRole,
       );
 
-      // Re-hash and save new refresh token
-      const hashedRefreshToken = await bcrypt.hash(tokens.refreshToken, 10);
       await this.prisma.user.update({
         where: { id: user.id },
-        data: { refreshToken: hashedRefreshToken },
+        data: { refreshToken: this.hashToken(tokens.refreshToken) },
       });
 
       return tokens;
-    } catch (err) {
+    } catch {
       throw new UnauthorizedException(
         'Refresh token session has expired or is invalid.',
       );
@@ -256,61 +298,101 @@ export class AuthService {
   }
 
   async logout(userId: string) {
-    await this.prisma.user.update({
-      where: { id: userId },
+    await this.prisma.user.updateMany({
+      where: { id: userId, deletedAt: null },
       data: { refreshToken: null },
     });
     return { success: true };
   }
 
-  async forgotPassword(academyId: string, email: string) {
+  async getCurrentUser(userId: string, academyId: string, activeRole: string) {
     const user = await this.prisma.user.findFirst({
-      where: { academyId, email, deletedAt: null },
+      where: {
+        id: userId,
+        academyId,
+        deletedAt: null,
+        status: 'active',
+      },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        academyId: true,
+        isDefaultPassword: true,
+        isEmailVerified: true,
+        avatarId: true,
+        lastLoginAt: true,
+      },
     });
 
     if (!user) {
-      // Return success statement for security mapping to prevent email discovery enumeration
-      return {
-        success: true,
-        message: 'Recovery instructions dispatched if email is registered.',
-      };
+      throw new UnauthorizedException('User account not found or inactive.');
     }
 
-    // Generate reset token and set expiry
-    const resetToken =
-      Math.random().toString(36).substring(2, 15) +
-      Math.random().toString(36).substring(2, 15);
+    return { ...user, role: activeRole };
+  }
+
+  async forgotPassword(academyId: string, email: string) {
+    const genericResponse = {
+      success: true,
+      message: 'Recovery instructions dispatched if email is registered.',
+    };
+
+    if (academyId === 'platform' || academyId === 'platform-global') {
+      return genericResponse;
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        academyId,
+        email: email.trim().toLowerCase(),
+        deletedAt: null,
+        status: 'active',
+      },
+    });
+
+    if (!user) {
+      return genericResponse;
+    }
+
+    // Generate cryptographically secure reset token and store only its SHA-256 hash
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetTokenHash = this.hashToken(resetToken);
     const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour expiry
 
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        resetPasswordToken: resetToken,
+        resetPasswordToken: resetTokenHash,
         resetPasswordExpires: resetExpires,
       },
     });
 
-    // In production, execute SMTP dispatch. For prototype, we log to stdout
-    console.log(
-      `[AUTH] Dispatching Password Reset Link: /reset-password?token=${resetToken}`,
-    );
-
-    return {
-      success: true,
-      message: 'Recovery instructions dispatched if email is registered.',
-      resetTokenSimulation: resetToken, // Returned for dev convenience
-    };
+    // Note: Email/OTP delivery integration is excluded from this task.
+    // Raw reset token is intentionally neither returned in the API response nor logged.
+    return genericResponse;
   }
 
   async resetPassword(academyId: string, dto: ResetPasswordDto) {
+    if (!STRONG_PASSWORD_REGEX.test(dto.newPassword)) {
+      throw new BadRequestException(
+        'New password is not strong enough. It must contain at least 8 characters, including uppercase, lowercase, numbers, and special characters.',
+      );
+    }
+
+    const tokenHash = this.hashToken(dto.token);
+
     const user = await this.prisma.user.findFirst({
       where: {
         academyId,
-        resetPasswordToken: dto.token,
+        resetPasswordToken: tokenHash,
         resetPasswordExpires: {
           gt: new Date(),
         },
         deletedAt: null,
+        status: 'active',
       },
     });
 
@@ -320,13 +402,15 @@ export class AuthService {
       );
     }
 
-    // Hash the new password using bcrypt
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
 
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
         passwordHash,
+        initialPassword: null,
+        isDefaultPassword: false,
+        refreshToken: null,
         resetPasswordToken: null,
         resetPasswordExpires: null,
       },
@@ -341,6 +425,7 @@ export class AuthService {
         academyId,
         verificationToken: token,
         deletedAt: null,
+        status: 'active',
       },
     });
 
@@ -367,11 +452,17 @@ export class AuthService {
     academyId: string,
     role: string,
   ) {
-    const payload = { sub: userId, email, academyId, role };
+    const basePayload = { sub: userId, email, academyId, role };
 
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, { expiresIn: '15m' }), // 15 mins expiry
-      this.jwtService.signAsync(payload, { expiresIn: '7d' }), // 7 days expiry
+      this.jwtService.signAsync(
+        { ...basePayload, type: 'access' },
+        { expiresIn: '15m' },
+      ),
+      this.jwtService.signAsync(
+        { ...basePayload, type: 'refresh' },
+        { expiresIn: '7d' },
+      ),
     ]);
 
     return {
@@ -387,15 +478,14 @@ export class AuthService {
       );
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null, status: 'active' },
     });
 
     if (!user) {
       throw new BadRequestException('User account not found.');
     }
 
-    // Verify current password hash
     const currentMatch = await bcrypt.compare(
       dto.currentPassword,
       user.passwordHash,
@@ -406,23 +496,21 @@ export class AuthService {
       );
     }
 
-    // Validate strong password constraints
-    const strongPasswordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+~|}{[\]:;?><,./-]).{8,}$/;
-    if (!strongPasswordRegex.test(dto.newPassword)) {
+    if (!STRONG_PASSWORD_REGEX.test(dto.newPassword)) {
       throw new BadRequestException(
         'New password is not strong enough. It must contain at least 8 characters, including uppercase, lowercase, numbers, and special characters.',
       );
     }
 
-    // Hash new password
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 12);
 
     await this.prisma.user.update({
       where: { id: userId },
       data: {
         passwordHash: newPasswordHash,
-        isDefaultPassword: false, // Permanently clear default password warning banner!
+        initialPassword: null,
+        refreshToken: null,
+        isDefaultPassword: false,
       },
     });
 

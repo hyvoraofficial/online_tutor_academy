@@ -22,7 +22,7 @@ export class AnalyticsService {
         academyId,
         metricKey: key,
         dimension,
-        dimensionId: dimensionId || null,
+        dimensionId: dimensionId || '00000000-0000-0000-0000-000000000000',
         cachedUntil: { gte: new Date() },
         deletedAt: null,
       },
@@ -33,6 +33,13 @@ export class AnalyticsService {
           rawData: cached.rawData,
         }
       : null;
+  }
+
+  async invalidateAcademyCache(academyId: string): Promise<void> {
+    await this.prisma.dashboardCache.updateMany({
+      where: { academyId, deletedAt: null },
+      data: { cachedUntil: new Date(0) },
+    });
   }
 
   private async setCachedMetric(
@@ -104,20 +111,29 @@ export class AnalyticsService {
         where: { academyId, deletedAt: null },
         _sum: { amountPaid: true },
       }),
-      // Attendance rates percentages
+      // Attendance rates percentages (exclude soft-deleted sessions & records)
       this.prisma.attendanceRecord.aggregate({
-        where: { academyId },
+        where: {
+          academyId,
+          deletedAt: null,
+          attendance: { deletedAt: null },
+        },
         _count: { id: true },
       }),
     ]);
 
     // Average attendance percentage
     const presentRecords = await this.prisma.attendanceRecord.count({
-      where: { academyId, status: 'present' },
+      where: {
+        academyId,
+        status: 'present',
+        deletedAt: null,
+        attendance: { deletedAt: null },
+      },
     });
     const totalRecordsCount = attendanceRateResult._count.id;
     const avgAttendanceRate =
-      totalRecordsCount > 0 ? (presentRecords / totalRecordsCount) * 100 : 92.5; // default mockup check fallback
+      totalRecordsCount > 0 ? (presentRecords / totalRecordsCount) * 100 : 0;
 
     const revenue = revenueResult._sum?.amountPaid
       ? parseFloat(revenueResult._sum.amountPaid.toString())
@@ -155,23 +171,55 @@ export class AnalyticsService {
       count: g._count.id,
     }));
 
-    // 2. Admission trends over the last months
+    // 2. Real admission trends over the last 6 months
+    const now = new Date();
+    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const recentStudents = await this.prisma.student.findMany({
+      where: {
+        academyId,
+        deletedAt: null,
+        createdAt: { gte: sixMonthsAgo },
+      },
+      select: { createdAt: true },
+    });
+
+    const monthLabels = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    const monthlyCounts = new Map<string, number>();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      monthlyCounts.set(key, 0);
+    }
+    for (const s of recentStudents) {
+      const key = `${s.createdAt.getFullYear()}-${s.createdAt.getMonth()}`;
+      if (monthlyCounts.has(key)) {
+        monthlyCounts.set(key, (monthlyCounts.get(key) || 0) + 1);
+      }
+    }
+
+    const admissionGrowthTrend = Array.from(monthlyCounts.entries()).map(
+      ([key, admissions]) => {
+        const monthIndex = Number(key.split('-')[1]);
+        return { month: monthLabels[monthIndex], admissions };
+      },
+    );
+
     return {
-      genderDistribution:
-        genderSplits.length > 0
-          ? genderSplits
-          : [
-              { name: 'Male', count: 120 },
-              { name: 'Female', count: 110 },
-            ],
-      admissionGrowthTrend: [
-        { month: 'Jan', admissions: 12 },
-        { month: 'Feb', admissions: 18 },
-        { month: 'Mar', admissions: 25 },
-        { month: 'Apr', admissions: 30 },
-        { month: 'May', admissions: 45 },
-        { month: 'Jun', admissions: 60 },
-      ],
+      genderDistribution: genderSplits,
+      admissionGrowthTrend,
     };
   }
 
@@ -180,22 +228,29 @@ export class AnalyticsService {
   // ==========================================
 
   async getTeacherAnalytics(academyId: string) {
-    const totalTeachers = await this.prisma.teacher.count({
-      where: { academyId, deletedAt: null },
-    });
-
-    const pendingLeavesCount = await this.prisma.teacherLeave.count({
-      where: { academyId, status: 'pending', deletedAt: null },
-    });
+    const [totalTeachers, pendingLeavesCount, statusGroups] = await Promise.all(
+      [
+        this.prisma.teacher.count({
+          where: { academyId, deletedAt: null },
+        }),
+        this.prisma.teacherLeave.count({
+          where: { academyId, status: 'pending', deletedAt: null },
+        }),
+        this.prisma.teacher.groupBy({
+          by: ['status'],
+          where: { academyId, deletedAt: null },
+          _count: { id: true },
+        }),
+      ],
+    );
 
     return {
       totalTeachersCount: totalTeachers,
       pendingLeaveRequests: pendingLeavesCount,
-      teacherPerformanceRates: [
-        { rating: '5 Star', count: 15 },
-        { rating: '4 Star', count: 28 },
-        { rating: '3 Star', count: 7 },
-      ],
+      statusDistribution: statusGroups.map((s) => ({
+        status: s.status || 'active',
+        count: s._count.id,
+      })),
     };
   }
 
@@ -204,36 +259,83 @@ export class AnalyticsService {
   // ==========================================
 
   async getRevenueAnalytics(academyId: string) {
-    const monthlyCollections = await this.prisma.payment.groupBy({
-      by: ['paymentMode'],
-      where: { academyId, deletedAt: null },
-      _sum: { amountPaid: true },
-    });
+    const now = new Date();
+    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    const paymentMethodsSummary = monthlyCollections.map((m) => ({
+    const [modeCollections, recentPayments] = await Promise.all([
+      this.prisma.payment.groupBy({
+        by: ['paymentMode'],
+        where: { academyId, deletedAt: null },
+        _sum: { amountPaid: true },
+      }),
+      this.prisma.payment.findMany({
+        where: {
+          academyId,
+          deletedAt: null,
+          paymentDate: { gte: sixMonthsAgo },
+        },
+        select: { paymentDate: true, amountPaid: true },
+      }),
+    ]);
+
+    const collectionsSummary = modeCollections.map((m) => ({
       method: m.paymentMode,
       totalAmount: m._sum?.amountPaid
         ? parseFloat(m._sum.amountPaid.toString())
         : 0,
     }));
 
+    const monthLabels = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Dec',
+    ];
+    const fullMonthLabels = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    void monthLabels;
+    const monthlyTotals = new Map<string, number>();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthlyTotals.set(`${d.getFullYear()}-${d.getMonth()}`, 0);
+    }
+    for (const p of recentPayments) {
+      const key = `${p.paymentDate.getFullYear()}-${p.paymentDate.getMonth()}`;
+      if (monthlyTotals.has(key)) {
+        monthlyTotals.set(
+          key,
+          (monthlyTotals.get(key) || 0) + parseFloat(p.amountPaid.toString()),
+        );
+      }
+    }
+
+    const monthlyRevenueTrend = Array.from(monthlyTotals.entries()).map(
+      ([key, collections]) => {
+        const monthIndex = Number(key.split('-')[1]);
+        return {
+          month: fullMonthLabels[monthIndex],
+          collections: parseFloat(collections.toFixed(2)),
+        };
+      },
+    );
+
     return {
-      collectionsSummary:
-        paymentMethodsSummary.length > 0
-          ? paymentMethodsSummary
-          : [
-              { method: 'UPI', totalAmount: 45000.0 },
-              { method: 'Card', totalAmount: 32000.0 },
-              { method: 'Cash', totalAmount: 18000.0 },
-            ],
-      monthlyRevenueTrend: [
-        { month: 'Jan', collections: 80000.0 },
-        { month: 'Feb', collections: 95000.0 },
-        { month: 'Mar', collections: 110000.0 },
-        { month: 'Apr', collections: 105000.0 },
-        { month: 'May', collections: 125000.0 },
-        { month: 'Jun', collections: 140000.0 },
-      ],
+      collectionsSummary,
+      monthlyRevenueTrend,
     };
   }
 
@@ -242,20 +344,83 @@ export class AnalyticsService {
   // ==========================================
 
   async getAttendanceAnalytics(academyId: string) {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const records = await this.prisma.attendanceRecord.findMany({
+      where: {
+        academyId,
+        deletedAt: null,
+        attendance: {
+          deletedAt: null,
+          date: { gte: thirtyDaysAgo },
+        },
+      },
+      select: {
+        status: true,
+        attendance: {
+          select: {
+            date: true,
+            batchId: true,
+            batch: { select: { name: true } },
+          },
+        },
+      },
+    });
+
+    const dailyMap = new Map<string, { present: number; total: number }>();
+    const batchMap = new Map<
+      string,
+      { batchName: string; present: number; total: number }
+    >();
+
+    for (const r of records) {
+      const dateStr = r.attendance.date.toISOString().split('T')[0];
+      const dayEntry = dailyMap.get(dateStr) || { present: 0, total: 0 };
+      dayEntry.total += 1;
+      if (r.status === 'present' || r.status === 'late') {
+        dayEntry.present += 1;
+      }
+      dailyMap.set(dateStr, dayEntry);
+
+      const bId = r.attendance.batchId;
+      const batchEntry = batchMap.get(bId) || {
+        batchName: r.attendance.batch?.name || 'Batch',
+        present: 0,
+        total: 0,
+      };
+      batchEntry.total += 1;
+      if (r.status === 'present' || r.status === 'late') {
+        batchEntry.present += 1;
+      }
+      batchMap.set(bId, batchEntry);
+    }
+
+    const attendanceTrends = Array.from(dailyMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, stats]) => ({
+        date,
+        presencePercentage:
+          stats.total > 0
+            ? parseFloat(((stats.present / stats.total) * 100).toFixed(1))
+            : 0,
+      }));
+
+    const batchRankings = Array.from(batchMap.values())
+      .map((stats) => ({
+        batchName: stats.batchName,
+        attendanceRate:
+          stats.total > 0
+            ? parseFloat(((stats.present / stats.total) * 100).toFixed(1))
+            : 0,
+      }))
+      .sort((a, b) => b.attendanceRate - a.attendanceRate)
+      .slice(0, 10)
+      .map((item, idx) => ({ rank: idx + 1, ...item }));
+
     return {
-      attendanceTrends: [
-        { date: '2026-07-20', presencePercentage: 94.5 },
-        { date: '2026-07-21', presencePercentage: 92.8 },
-        { date: '2026-07-22', presencePercentage: 95.0 },
-        { date: '2026-07-23', presencePercentage: 91.2 },
-        { date: '2026-07-24', presencePercentage: 93.6 },
-      ],
-      batchRankings: [
-        { rank: 1, batchName: 'Grade 10 Calculus A', attendanceRate: 98.2 },
-        { rank: 2, batchName: 'Science Section B', attendanceRate: 96.5 },
-        { rank: 3, batchName: 'Commerce Section A', attendanceRate: 91.0 },
-        { rank: 4, batchName: 'Calculus Section C', attendanceRate: 88.4 },
-      ],
+      attendanceTrends,
+      batchRankings,
     };
   }
 }

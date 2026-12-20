@@ -14,7 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/providers/ToastProvider';
 import { useBranchContext } from '@/providers/BranchProvider';
-import { API_BASE_URL, getSubdomain } from '@/config/api.config';
+import { API_BASE_URL, getSubdomain, getAuthToken } from '@/config/api.config';
 
 export default function StudentsPage() {
   const { toast } = useToast();
@@ -138,7 +138,7 @@ export default function StudentsPage() {
     setFeeSummary(null);
     setAttendanceSummary(null);
 
-    const token = document.cookie.split('; ').find(row => row.startsWith('mock-auth-token='))?.split('=')[1] || '';
+    const token = getAuthToken();
     
     try {
       // Fetch fee summary and attendance summary in parallel
@@ -201,7 +201,7 @@ export default function StudentsPage() {
     if (!selectedStudent) return;
     setIsSubmitting(true);
     try {
-      const token = document.cookie.split('; ').find(row => row.startsWith('mock-auth-token='))?.split('=')[1] || '';
+      const token = getAuthToken();
       const payload = {
         email: formEmail,
         firstName: formFirstName,

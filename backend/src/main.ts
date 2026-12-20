@@ -11,6 +11,29 @@ async function bootstrap() {
   // Enable graceful shutdown signals
   app.enableShutdownHooks();
 
+  // Disable X-Powered-By and attach baseline HTTP security headers
+  const expressApp = app.getHttpAdapter().getInstance();
+  if (typeof expressApp?.disable === 'function') {
+    expressApp.disable('x-powered-by');
+  }
+  const isProduction = process.env.NODE_ENV === 'production';
+  app.use((_req: any, res: any, next: () => void) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=()',
+    );
+    if (isProduction) {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
+    next();
+  });
+
   // Set global API version prefix
   app.setGlobalPrefix('api/v1');
 
@@ -21,36 +44,42 @@ async function bootstrap() {
   app.useGlobalInterceptors(new TransformInterceptor());
 
   // Configure global DTO validation pipes with production safeguards
-  const isProduction = process.env.NODE_ENV === 'production';
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // Strip undecorated properties from payloads
       transform: true, // Auto transform payload strings to types
       forbidNonWhitelisted: true, // Throw exception if undecorated properties exist
-      disableErrorMessages: false, // Provide detailed validation logs
+      disableErrorMessages: isProduction, // Avoid exposing internal validator details in production
     }),
   );
 
-  // Production-safe CORS configuration
+  // Production-safe CORS configuration (strict URL parsing, no wildcard with credentials)
   const rawOrigins = process.env.CORS_ORIGINS || '';
   const configuredOrigins = rawOrigins
     ? rawOrigins
         .split(',')
         .map((o) => o.trim())
-        .filter(Boolean)
+        .filter((o) => Boolean(o) && o !== '*')
     : [];
 
-  const defaultAllowedOrigins = [
-    'https://eduerp.hyvorademo.in',
-    'http://localhost:3001',
-    'http://localhost:3000',
-    'http://localhost:3002',
-    '*.hyvorademo.in',
-    'hyvorademo.in',
-    '*.hyvora.io',
-    'hyvora.io',
-    '*.vercel.app',
-  ];
+  const defaultAllowedOrigins = isProduction
+    ? [
+        'https://eduerp.hyvorademo.in',
+        '*.hyvorademo.in',
+        'hyvorademo.in',
+        '*.hyvora.io',
+        'hyvora.io',
+      ]
+    : [
+        'https://eduerp.hyvorademo.in',
+        'http://localhost:3001',
+        'http://localhost:3000',
+        'http://localhost:3002',
+        '*.hyvorademo.in',
+        'hyvorademo.in',
+        '*.hyvora.io',
+        'hyvora.io',
+      ];
 
   const allowedOriginsList = [...configuredOrigins, ...defaultAllowedOrigins];
 
@@ -64,20 +93,49 @@ async function bootstrap() {
         return callback(null, true);
       }
 
-      const cleanOrigin = origin.replace(/^https?:\/\//, '').toLowerCase();
+      let parsedOrigin: URL;
+      try {
+        parsedOrigin = new URL(origin);
+      } catch {
+        return callback(null, false);
+      }
+
+      if (
+        parsedOrigin.protocol !== 'https:' &&
+        parsedOrigin.protocol !== 'http:'
+      ) {
+        return callback(null, false);
+      }
+
+      const originHostname = parsedOrigin.hostname.toLowerCase();
+      const originHost = parsedOrigin.host.toLowerCase();
 
       const isAllowed = allowedOriginsList.some((pattern) => {
-        if (pattern === '*' || pattern === origin) return true;
-        const cleanPattern = pattern.replace(/^https?:\/\//, '').toLowerCase();
+        if (pattern === '*') return false; // Never allow wildcard with credentials
+        const cleanPattern = pattern.toLowerCase();
+
+        if (cleanPattern.startsWith('http://') || cleanPattern.startsWith('https://')) {
+          try {
+            const parsedPattern = new URL(cleanPattern);
+            return (
+              parsedOrigin.protocol === parsedPattern.protocol &&
+              originHost === parsedPattern.host.toLowerCase()
+            );
+          } catch {
+            return false;
+          }
+        }
 
         if (cleanPattern.startsWith('*.')) {
           const rootDomain = cleanPattern.slice(2);
           return (
-            cleanOrigin === rootDomain || cleanOrigin.endsWith(`.${rootDomain}`)
+            parsedOrigin.protocol === 'https:' &&
+            (originHostname === rootDomain ||
+              originHostname.endsWith(`.${rootDomain}`))
           );
         }
 
-        return cleanOrigin === cleanPattern;
+        return originHostname === cleanPattern;
       });
 
       if (isAllowed) {

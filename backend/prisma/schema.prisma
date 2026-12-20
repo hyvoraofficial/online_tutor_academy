@@ -559,11 +559,13 @@ model FeeAllocation {
   deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz
 
   academy        Academy              @relation(fields: [academyId], references: [id], onDelete: Cascade)
-  feeStructure   FeeStructure         @relation(fields: [feeStructureId], references: [id], onDelete: Cascade)
-  student        Student              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feeStructure   FeeStructure         @relation(fields: [feeStructureId], references: [id], onDelete: Restrict)
+  student        Student              @relation(fields: [studentId], references: [id], onDelete: Restrict)
   transactions   PaymentTransaction[]
   payments       Payment[]
 
+  @@index([academyId, studentId, status])
+  @@index([academyId, dueDate])
   @@map("fee_allocations")
 }
 
@@ -587,9 +589,11 @@ model PaymentTransaction {
   deletedAt             DateTime? @map("deleted_at") @db.Timestamptz
 
   academy               Academy   @relation(fields: [academyId], references: [id], onDelete: Cascade)
-  feeAllocation         FeeAllocation @relation(fields: [feeAllocationId], references: [id], onDelete: Cascade)
+  feeAllocation         FeeAllocation @relation(fields: [feeAllocationId], references: [id], onDelete: Restrict)
   payments              Payment[]
 
+  @@index([academyId, status])
+  @@index([academyId, gatewayOrderId])
   @@map("payment_transactions")
 }
 
@@ -610,11 +614,12 @@ model Payment {
   deletedAt            DateTime?          @map("deleted_at") @db.Timestamptz
 
   academy              Academy            @relation(fields: [academyId], references: [id], onDelete: Cascade)
-  feeAllocation        FeeAllocation      @relation(fields: [feeAllocationId], references: [id], onDelete: Cascade)
+  feeAllocation        FeeAllocation      @relation(fields: [feeAllocationId], references: [id], onDelete: Restrict)
   paymentTransaction   PaymentTransaction? @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
   recorder             User?              @relation(fields: [recordedBy], references: [id], onDelete: SetNull)
 
   @@unique([academyId, receiptNumber], name: "uq_payments_receipt_number")
+  @@index([academyId, paymentDate])
   @@map("payments")
 }
 

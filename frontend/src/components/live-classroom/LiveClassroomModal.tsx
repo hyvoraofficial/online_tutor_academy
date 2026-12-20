@@ -118,6 +118,19 @@ export const LiveClassroomModal: React.FC<LiveClassroomModalProps> = ({
 
   // Load external Jitsi API script
   const loadJitsiScript = (domain: string): Promise<void> => {
+    const allowedDomains = new Set([
+      'meet.jit.si',
+      ...(process.env.NEXT_PUBLIC_JITSI_DOMAIN
+        ? [process.env.NEXT_PUBLIC_JITSI_DOMAIN.trim().toLowerCase()]
+        : []),
+    ]);
+    const cleanDomain = (domain || '').trim().toLowerCase();
+    if (!allowedDomains.has(cleanDomain)) {
+      return Promise.reject(
+        new Error(`Video engine domain "${cleanDomain}" is not permitted.`),
+      );
+    }
+
     return new Promise((resolve, reject) => {
       if (window.JitsiMeetExternalAPI) {
         resolve();
@@ -131,7 +144,7 @@ export const LiveClassroomModal: React.FC<LiveClassroomModalProps> = ({
       }
       const script = document.createElement('script');
       script.id = 'jitsi-external-api-script';
-      script.src = `https://${domain}/external_api.js`;
+      script.src = `https://${cleanDomain}/external_api.js`;
       script.async = true;
       script.onload = () => resolve();
       script.onerror = () => reject(new Error('Failed to load video engine script.'));

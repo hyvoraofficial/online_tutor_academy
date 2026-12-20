@@ -2,8 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { SubmitAssignmentDto } from './dto/submit-assignment.dto';
 import { GradeSubmissionDto } from './dto/grade-submission.dto';
@@ -74,7 +76,7 @@ export class AssignmentService {
       include: {
         batch: true,
         subject: true,
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: SAFE_USER_SELECT } } },
         _count: {
           select: { submissions: { where: { deletedAt: null } } },
         },
@@ -89,7 +91,7 @@ export class AssignmentService {
       include: {
         batch: true,
         subject: true,
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: SAFE_USER_SELECT } } },
       },
     });
 
@@ -146,6 +148,42 @@ export class AssignmentService {
       throw new NotFoundException('Assignment profile not found.');
     }
 
+    // Verify student belongs to assignment's batch
+    if (assignment.batchId && student.batchId !== assignment.batchId) {
+      throw new ForbiddenException(
+        'You are not enrolled in the batch for this assignment.',
+      );
+    }
+
+    // Prevent overwriting an already-graded submission
+    const existing = await this.prisma.assignmentSubmission.findUnique({
+      where: {
+        uq_assignment_submission: {
+          assignmentId,
+          studentId: student.id,
+        },
+      },
+      select: { status: true },
+    });
+    if (existing?.status === 'graded') {
+      throw new BadRequestException(
+        'Cannot re-submit an assignment that has already been graded.',
+      );
+    }
+
+    // Verify mediaFileId belongs to this academy if provided
+    if (dto.mediaFileId) {
+      const file = await this.prisma.mediaFile.findFirst({
+        where: { id: dto.mediaFileId, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!file) {
+        throw new BadRequestException(
+          'Referenced submission file does not exist in this academy.',
+        );
+      }
+    }
+
     const now = new Date();
     // Compare dates: late submission checker
     const status = now > assignment.dueDate ? 'late_submission' : 'submitted';
@@ -180,7 +218,7 @@ export class AssignmentService {
     return this.prisma.assignmentSubmission.findMany({
       where: { assignmentId, academyId, deletedAt: null },
       include: {
-        student: { include: { user: true } },
+        student: { include: { user: { select: SAFE_USER_SELECT } } },
       },
       orderBy: { submissionDate: 'desc' },
     });
@@ -191,7 +229,7 @@ export class AssignmentService {
       where: { id: submissionId, academyId, deletedAt: null },
       include: {
         assignment: true,
-        student: { include: { user: true } },
+        student: { include: { user: { select: SAFE_USER_SELECT } } },
       },
     });
 
@@ -222,6 +260,9 @@ export class AssignmentService {
     }
 
     const marksDecimal = new Prisma.Decimal(dto.marksObtained.toString());
+    if (marksDecimal.lessThan(0)) {
+      throw new BadRequestException('Marks obtained cannot be negative.');
+    }
     if (marksDecimal.greaterThan(submission.assignment.maxMarks)) {
       throw new BadRequestException(
         'Grades obtained cannot exceed assignment max marks.',

@@ -5,15 +5,45 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/providers/ToastProvider';
+import { API_BASE_URL, getSubdomain, getApiErrorMessage } from '@/config/api.config';
 
 export default function RegisterPage() {
   const { toast } = useToast();
   const [academyName, setAcademyName] = React.useState('');
   const [email, setEmail] = React.useState('');
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast('Registration Request Received!', 'Our platform sales team will review your academy info and reach out shortly.', 'success');
+    if (!academyName.trim() || !email.trim()) return;
+    setIsSubmitting(true);
+    try {
+      // Submit as an inbound registration enquiry (no open self-service tenant/account creation)
+      const res = await fetch(`${API_BASE_URL}/cms/contact`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Academy-Subdomain': getSubdomain(),
+        },
+        body: JSON.stringify({
+          name: academyName.trim(),
+          email: email.trim(),
+          subject: 'New Academy Onboarding Request',
+          message: `Onboarding request submitted for academy "${academyName.trim()}" (${email.trim()}).`,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        throw new Error(getApiErrorMessage(body, 'Unable to submit registration request.'));
+      }
+      toast('Registration Request Received!', 'Our platform team will review your academy info and reach out shortly.', 'success');
+      setAcademyName('');
+      setEmail('');
+    } catch (err: any) {
+      toast('Submission Failed', err.message || 'Unable to reach server.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -47,8 +77,8 @@ export default function RegisterPage() {
             required
             placeholder="admin@academy.edu"
           />
-          <Button type="submit" className="w-full h-11 mt-4">
-            Request Demo Instance
+          <Button type="submit" disabled={isSubmitting} className="w-full h-11 mt-4">
+            {isSubmitting ? 'Submitting...' : 'Request Demo Instance'}
           </Button>
         </form>
 

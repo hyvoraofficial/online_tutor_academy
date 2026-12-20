@@ -2,8 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 import { CreateExamDto } from './dto/create-exam.dto';
 import { CreateExamPaperDto } from './dto/create-exam-paper.dto';
 import { BulkMarksEntryDto } from './dto/bulk-marks-entry.dto';
@@ -241,7 +243,7 @@ export class ExamService {
     const results = await this.prisma.examResult.findMany({
       where: { examPaperId, academyId, deletedAt: null },
       include: {
-        student: { include: { user: true } },
+        student: { include: { user: { select: SAFE_USER_SELECT } } },
       },
       orderBy: { marksObtained: 'desc' },
     });
@@ -282,12 +284,13 @@ export class ExamService {
     academyId: string,
     studentId: string,
     examId?: string,
+    user?: { id: string; role: string },
   ) {
     // 1. Fetch student details with batch, course, branch, user, and academy
     const student = await this.prisma.student.findFirst({
       where: { id: studentId, academyId, deletedAt: null },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         batch: true,
         course: {
           include: {
@@ -297,7 +300,7 @@ export class ExamService {
         branch: true,
         academy: true,
         attendanceRecords: {
-          where: { deletedAt: null },
+          where: { deletedAt: null, attendance: { deletedAt: null } },
         },
       },
     });
@@ -306,7 +309,13 @@ export class ExamService {
       throw new NotFoundException('Student record not found.');
     }
 
-    // Calculate attendance percentage
+    if (user?.role === 'STUDENT' && student.userId !== user.id) {
+      throw new ForbiddenException(
+        'You are not authorized to view another student\'s report card.',
+      );
+    }
+
+    // Calculate attendance percentage (no fake baseline when 0 logs)
     const totalAttendanceDays = student.attendanceRecords.length;
     const presentDays = student.attendanceRecords.filter(
       (a: any) => a.status === 'present' || a.status === 'late',
@@ -314,7 +323,7 @@ export class ExamService {
     const attendancePercentage =
       totalAttendanceDays > 0
         ? parseFloat(((presentDays / totalAttendanceDays) * 100).toFixed(1))
-        : 92.5; // fallback realistic institution baseline if no daily logs yet
+        : 0;
 
     // 2. Fetch exam results for this student
     const resultWhere: any = {
@@ -345,6 +354,7 @@ export class ExamService {
     let totalMax = 0;
     let totalObtained = 0;
     let subjectsCard: any[] = [];
+    let hasFailedSubject = false;
 
     if (results.length > 0) {
       subjectsCard = results.map((r: any) => {
@@ -352,64 +362,33 @@ export class ExamService {
         const obtained = r.marksObtained
           ? parseFloat(r.marksObtained.toString())
           : 0;
-        const passMarks = r.examPaper.passMarks
-          ? parseFloat(r.examPaper.passMarks.toString())
+        const passMarks = r.examPaper.passingMarks
+          ? parseFloat(r.examPaper.passingMarks.toString())
           : parseFloat((max * 0.4).toFixed(0));
 
         totalMax += max;
         totalObtained += obtained;
 
         const pct = max > 0 ? (obtained / max) * 100 : 0;
+        const subjectStatus =
+          r.status || (obtained >= passMarks ? 'pass' : 'fail');
+        if (subjectStatus === 'fail' || subjectStatus === 'absent' || subjectStatus === 'malpractice') {
+          hasFailedSubject = true;
+        }
 
         return {
           id: r.id,
           subjectCode: r.examPaper.subject?.code || 'SUB',
           subjectName: r.examPaper.subject?.name || 'Subject',
-          examTitle: r.examPaper.exam?.title || 'Term Examination',
+          examTitle: r.examPaper.exam?.name || 'Term Examination',
           maxMarks: max,
           passingMarks: passMarks,
           obtainedMarks: obtained,
           percentage: parseFloat(pct.toFixed(2)),
-          status: r.status || (obtained >= passMarks ? 'pass' : 'fail'),
+          status: subjectStatus,
           gradeLetter: this.calculateGradeLetter(pct),
-          remarks: r.remarks || (obtained >= passMarks ? 'Satisfactory' : 'Needs Practice'),
-        };
-      });
-    } else {
-      // If no traditional exam papers recorded yet, construct scorecard from course subjects
-      const courseSubjects = student.course?.subjects || [];
-      const defaultSubjects =
-        courseSubjects.length > 0
-          ? courseSubjects
-          : [
-              { code: 'MTH-101', name: 'Advanced Mathematics' },
-              { code: 'PHY-101', name: 'Classical Physics' },
-              { code: 'CHE-101', name: 'Organic & Inorganic Chemistry' },
-              { code: 'CSC-101', name: 'Computer Science & Logic' },
-            ];
-
-      // Simulated scores for newly onboarded demo students
-      const mockMarks = [94.0, 88.5, 82.0, 91.5, 78.0];
-      subjectsCard = defaultSubjects.map((sub: any, idx: number) => {
-        const max = 100;
-        const obtained = mockMarks[idx % mockMarks.length];
-        const passMarks = 40;
-        totalMax += max;
-        totalObtained += obtained;
-        const pct = (obtained / max) * 100;
-
-        return {
-          id: `demo-${idx}`,
-          subjectCode: sub.code || `SUB-0${idx + 1}`,
-          subjectName: sub.name,
-          examTitle: 'Mid-Term Comprehensive Assessment',
-          maxMarks: max,
-          passingMarks: passMarks,
-          obtainedMarks: obtained,
-          percentage: parseFloat(pct.toFixed(2)),
-          status: 'pass',
-          gradeLetter: this.calculateGradeLetter(pct),
-          remarks: 'Good analytical performance',
+          remarks:
+            r.remarks || (obtained >= passMarks ? 'Satisfactory' : 'Needs Practice'),
         };
       });
     }
@@ -449,9 +428,18 @@ export class ExamService {
         totalObtainedMarks: totalObtained,
         averagePercentage: parseFloat(averagePct.toFixed(2)),
         cgpa: Math.min(cgpa, 10.0),
-        finalGrade: this.calculateGradeLetter(averagePct),
-        resultStatus: averagePct >= 40 ? 'PASSED' : 'FAILED',
-        division: this.calculateDivision(averagePct),
+        finalGrade:
+          subjectsCard.length > 0 ? this.calculateGradeLetter(averagePct) : 'N/A',
+        resultStatus:
+          subjectsCard.length === 0
+            ? 'NO_RESULTS'
+            : hasFailedSubject || averagePct < 40
+              ? 'FAILED'
+              : 'PASSED',
+        division:
+          subjectsCard.length > 0
+            ? this.calculateDivision(averagePct)
+            : 'No Results Available',
         attendancePercentage,
         totalSubjects: subjectsCard.length,
         issueDate: new Date().toLocaleDateString('en-US', {

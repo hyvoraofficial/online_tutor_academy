@@ -21,7 +21,13 @@ export class PrismaService
 
       PrismaService.pool = new Pool({
         connectionString: dbUrl,
-        ssl: isRemote ? { rejectUnauthorized: false } : undefined,
+        ssl: isRemote
+          ? {
+              rejectUnauthorized:
+                process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+              ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA } : {}),
+            }
+          : undefined,
         max: 20,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
@@ -42,5 +48,8 @@ export class PrismaService
 
   async onModuleDestroy() {
     await this.$disconnect();
+    if (PrismaService.pool) {
+      await PrismaService.pool.end().catch(() => undefined);
+    }
   }
 }

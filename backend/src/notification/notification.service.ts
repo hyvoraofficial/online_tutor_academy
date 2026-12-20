@@ -17,20 +17,21 @@ export class NotificationService {
   // ==========================================
 
   async createTemplate(academyId: string, dto: CreateTemplateDto) {
+    const normalizedName = dto.name.trim().toUpperCase();
     const exists = await this.prisma.notificationTemplate.findFirst({
-      where: { academyId, name: dto.name, type: dto.type, deletedAt: null },
+      where: { academyId, name: normalizedName, type: dto.type, deletedAt: null },
     });
 
     if (exists) {
       throw new BadRequestException(
-        `Template "${dto.name}" for delivery type "${dto.type}" is already configured.`,
+        `Template "${normalizedName}" for delivery type "${dto.type}" is already configured.`,
       );
     }
 
     return this.prisma.notificationTemplate.create({
       data: {
         academyId,
-        name: dto.name.toUpperCase(),
+        name: normalizedName,
         subject: dto.subject || null,
         body: dto.body,
         type: dto.type,
@@ -132,10 +133,10 @@ export class NotificationService {
       throw new NotFoundException(`Template "${dto.templateName}" not found.`);
     }
 
-    // 2. Interpolate dynamic template string variables
+    // 2. Interpolate dynamic template string variables safely (no regex injection / ReDoS)
     let body = template.body;
-    Object.entries(dto.variables).forEach(([key, val]) => {
-      body = body.replace(new RegExp(`{{${key}}}`, 'g'), val);
+    Object.entries(dto.variables || {}).forEach(([key, val]) => {
+      body = body.replaceAll(`{{${key}}}`, () => String(val ?? ''));
     });
 
     // 3. Dispatch direct message
@@ -151,12 +152,13 @@ export class NotificationService {
     return this.prisma.notification.findMany({
       where: { userId, academyId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     });
   }
 
-  async markAsRead(academyId: string, id: string) {
+  async markAsRead(academyId: string, userId: string, id: string) {
     const notification = await this.prisma.notification.findFirst({
-      where: { id, academyId, deletedAt: null },
+      where: { id, academyId, userId, deletedAt: null },
     });
 
     if (!notification) {

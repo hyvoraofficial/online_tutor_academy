@@ -3,8 +3,11 @@ import {
   IsNotEmpty,
   IsUUID,
   IsNumber,
+  IsPositive,
   IsString,
+  IsIn,
   IsOptional,
+  MaxLength,
 } from 'class-validator';
 
 export class RecordPaymentDto {
@@ -21,14 +24,16 @@ export class RecordPaymentDto {
     description: 'Amount paid in cash or offline transfer',
   })
   @IsNumber()
+  @IsPositive()
   @IsNotEmpty()
   amountPaid: number;
 
   @ApiProperty({
     example: 'cash',
-    description: 'Payment mode: cash, cheque, bank_transfer',
+    description: 'Payment mode: cash, cheque, bank_transfer, upi, card',
   })
   @IsString()
+  @IsIn(['cash', 'cheque', 'bank_transfer', 'upi', 'card'])
   @IsNotEmpty()
   paymentMode: string;
 
@@ -38,6 +43,7 @@ export class RecordPaymentDto {
     required: false,
   })
   @IsString()
+  @MaxLength(100)
   @IsOptional()
   referenceNo?: string;
 
@@ -46,6 +52,7 @@ export class RecordPaymentDto {
     required: false,
   })
   @IsString()
+  @MaxLength(500)
   @IsOptional()
   remarks?: string;
 }

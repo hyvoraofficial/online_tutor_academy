@@ -4,10 +4,14 @@ import {
   Injectable,
   ForbiddenException,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../prisma/prisma.service';
-import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import {
+  PERMISSIONS_KEY,
+  SUPER_ADMIN_ONLY_KEY,
+} from '../decorators/permissions.decorator';
 
 const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
   SUPER_ADMIN: ['*'],
@@ -73,7 +77,6 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'branches:read',
     'payments:create',
     'payments:read',
-    'users:read',
     'live-classes:read',
     'recorded-classes:read',
     'live-exams:read',
@@ -82,12 +85,19 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
 
 @Injectable()
 export class RbacGuard implements CanActivate {
+  private readonly logger = new Logger(RbacGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isSuperAdminOnly = this.reflector.getAllAndOverride<boolean>(
+      SUPER_ADMIN_ONLY_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
     const requiredPermissions = this.reflector.getAllAndOverride<string[]>(
       PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
@@ -96,51 +106,82 @@ export class RbacGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
 
-    if (!user) {
+    if (!user || !user.id) {
       throw new UnauthorizedException(
         'Authentication token missing or invalid session.',
       );
     }
 
-    // Tenant Isolation Check: Verify authenticated user belongs to the requested tenant
+    const isSuperAdmin = user.role === 'SUPER_ADMIN';
+
+    // Platform-global context and @SuperAdminOnly() routes require verified SUPER_ADMIN
     const requestTenant = request.tenant;
     if (
-      requestTenant &&
-      requestTenant.id !== 'platform' &&
-      user.academyId &&
-      user.role !== 'SUPER_ADMIN' &&
-      user.academyId !== requestTenant.id
+      isSuperAdminOnly &&
+      !isSuperAdmin
     ) {
       throw new ForbiddenException(
-        `Cross-tenant access forbidden: user does not belong to tenant "${requestTenant.name || requestTenant.id}".`,
+        'Access denied: platform super-administrator privileges required.',
       );
     }
 
-    // If no specific permissions required for route, allow authenticated user
+    if (
+      requestTenant &&
+      (requestTenant.id === 'platform' ||
+        requestTenant.id === 'platform-global') &&
+      !isSuperAdmin
+    ) {
+      throw new ForbiddenException(
+        'Access denied: platform tenant context requires SUPER_ADMIN role.',
+      );
+    }
+
+    // Tenant Isolation Check: Non-SUPER_ADMIN must have a non-empty academyId matching the requested tenant
+    if (!isSuperAdmin) {
+      if (!user.academyId) {
+        throw new ForbiddenException(
+          'Access denied: user session is missing tenant membership.',
+        );
+      }
+      if (
+        requestTenant &&
+        requestTenant.id !== 'platform' &&
+        requestTenant.id !== 'platform-global' &&
+        user.academyId !== requestTenant.id
+      ) {
+        throw new ForbiddenException(
+          `Cross-tenant access forbidden: user does not belong to tenant "${requestTenant.name || requestTenant.id}".`,
+        );
+      }
+    }
+
+    // If no specific permissions required for route, allow authenticated user within their tenant
     if (!requiredPermissions || requiredPermissions.length === 0) {
       return true;
     }
 
-    // Direct bypass for Super Admin or Academy Admin roles within their own tenant
-    if (user.role === 'SUPER_ADMIN' || user.role === 'ACADEMY_ADMIN') {
+    // Direct bypass for Super Admin, or Academy Admin within their own tenant
+    if (isSuperAdmin || user.role === 'ACADEMY_ADMIN') {
       return true;
     }
 
     const defaultRolePerms = DEFAULT_ROLE_PERMISSIONS[user.role] || [];
     const userPermissionCodes = new Set<string>(defaultRolePerms);
 
-    // Retrieve active custom roles and associated permissions mapped to user within their tenant
+    // Retrieve active custom roles and associated non-deleted permissions mapped to user within their tenant
     try {
       const userRoles = await this.prisma.userRole.findMany({
         where: {
           userId: user.id,
           academyId: user.academyId,
           deletedAt: null,
+          role: { deletedAt: null },
         },
         include: {
           role: {
             include: {
               permissions: {
+                where: { deletedAt: null },
                 include: {
                   permission: true,
                 },
@@ -152,17 +193,36 @@ export class RbacGuard implements CanActivate {
 
       for (const mapping of userRoles) {
         const role = mapping.role;
-        if (role.code === 'ACADEMY_ADMIN' || role.code === 'SUPER_ADMIN') {
+        // Only system roles (academyId === null or exact match) grant admin bypass
+        if (
+          role.code === 'SUPER_ADMIN' &&
+          role.academyId === null
+        ) {
+          return true;
+        }
+        if (
+          role.code === 'ACADEMY_ADMIN' &&
+          (role.academyId === null || role.academyId === user.academyId)
+        ) {
           return true;
         }
         for (const rolePerm of role.permissions) {
-          if (rolePerm.permission && !rolePerm.deletedAt) {
+          if (
+            rolePerm.permission &&
+            !rolePerm.deletedAt &&
+            !rolePerm.permission.deletedAt
+          ) {
             userPermissionCodes.add(rolePerm.permission.code);
           }
         }
       }
-    } catch (e) {
-      // Fallback to default role permissions
+    } catch (e: any) {
+      this.logger.error(
+        `RBAC permission lookup failed for user ${user.id}: ${e?.message}`,
+      );
+      throw new ForbiddenException(
+        'Unable to verify RBAC permissions. Access denied.',
+      );
     }
 
     // Validate presence of all required permissions

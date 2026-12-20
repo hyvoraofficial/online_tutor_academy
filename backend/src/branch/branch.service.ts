@@ -32,6 +32,19 @@ export class BranchService {
       );
     }
 
+    // Validate managerId belongs to the same academy if provided
+    if (dto.managerId) {
+      const manager = await this.prisma.user.findFirst({
+        where: { id: dto.managerId, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!manager) {
+        throw new BadRequestException(
+          'Specified manager does not exist in this academy.',
+        );
+      }
+    }
+
     return this.prisma.branch.create({
       data: {
         academyId,
@@ -56,20 +69,16 @@ export class BranchService {
     page = 1,
     limit = 10,
   ) {
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+    const skip = (safePage - 1) * safeLimit;
 
-    let targetAcademyId = academyId;
-    if (targetAcademyId === 'platform' || !targetAcademyId) {
-      const defaultAcademy = await this.prisma.academy.findFirst({
-        where: { deletedAt: null },
-      });
-      if (defaultAcademy) targetAcademyId = defaultAcademy.id;
+    if (!academyId || academyId === 'platform' || academyId === 'platform-global') {
+      throw new BadRequestException('A valid academy tenant is required to list branches.');
     }
 
     const where: any = {
-      ...(targetAcademyId && targetAcademyId !== 'platform'
-        ? { academyId: targetAcademyId }
-        : {}),
+      academyId,
       deletedAt: null,
     };
 
@@ -89,7 +98,7 @@ export class BranchService {
       this.prisma.branch.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { name: 'asc' },
       }),
       this.prisma.branch.count({ where }),
@@ -99,9 +108,9 @@ export class BranchService {
       items,
       meta: {
         total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit),
       },
     };
   }
@@ -141,6 +150,18 @@ export class BranchService {
       }
     }
 
+    if (dto.managerId) {
+      const manager = await this.prisma.user.findFirst({
+        where: { id: dto.managerId, academyId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!manager) {
+        throw new BadRequestException(
+          'Specified manager does not exist in this academy.',
+        );
+      }
+    }
+
     return this.prisma.branch.update({
       where: { id },
       data: {
@@ -168,11 +189,11 @@ export class BranchService {
 
     if (permanent) {
       return this.prisma.$transaction(async (tx: any) => {
-        await tx.student.deleteMany({ where: { branchId: id } });
-        await tx.teacher.deleteMany({ where: { branchId: id } });
-        await tx.batch.deleteMany({ where: { branchId: id } });
-        await tx.course.deleteMany({ where: { branchId: id } });
-        await tx.branch.delete({ where: { id } });
+        await tx.student.deleteMany({ where: { branchId: id, academyId } });
+        await tx.teacher.deleteMany({ where: { branchId: id, academyId } });
+        await tx.batch.deleteMany({ where: { branchId: id, academyId } });
+        await tx.course.deleteMany({ where: { branchId: id, academyId } });
+        await tx.branch.deleteMany({ where: { id, academyId } });
         return {
           success: true,
           message: 'Branch deleted permanently from database.',
@@ -181,12 +202,16 @@ export class BranchService {
     }
 
     // Deletion Rules check for soft delete
-    const studentCount = await this.prisma.student.count({
-      where: { branchId: id, deletedAt: null },
-    });
-    if (studentCount > 0) {
+    const [studentCount, teacherCount, courseCount, batchCount] =
+      await Promise.all([
+        this.prisma.student.count({ where: { branchId: id, academyId, deletedAt: null } }),
+        this.prisma.teacher.count({ where: { branchId: id, academyId, deletedAt: null } }),
+        this.prisma.course.count({ where: { branchId: id, academyId, deletedAt: null } }),
+        this.prisma.batch.count({ where: { branchId: id, academyId, deletedAt: null } }),
+      ]);
+    if (studentCount + teacherCount + courseCount + batchCount > 0) {
       throw new BadRequestException(
-        `Cannot archive branch "${branch.name}" because it contains ${studentCount} students.`,
+        `Cannot archive branch "${branch.name}" because it has active records (${studentCount} students, ${teacherCount} teachers, ${courseCount} courses, ${batchCount} batches).`,
       );
     }
 

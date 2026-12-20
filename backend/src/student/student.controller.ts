@@ -253,24 +253,8 @@ export class StudentController {
     };
   }
 
-  @Get(':id/attendance-summary')
-  @RequirePermissions('students:read')
-  @ApiOperation({ summary: 'Get student attendance counts summary' })
-  @ApiParam({ name: 'id', description: 'Student UUID' })
-  async getAttendanceSummary(@Req() req: any, @Param('id') id: string) {
-    const data = await this.studentService.getAttendanceSummary(
-      req.tenant.id,
-      id,
-    );
-    return {
-      success: true,
-      data,
-      message: 'Student attendance summary retrieved successfully.',
-    };
-  }
-
   @Get(':id/fee-summary')
-  @RequirePermissions('students:read')
+  @RequirePermissions('fees:manage')
   @ApiOperation({ summary: 'Get student fee allocations and balance summary' })
   @ApiParam({ name: 'id', description: 'Student UUID' })
   async getFeeSummary(@Req() req: any, @Param('id') id: string) {

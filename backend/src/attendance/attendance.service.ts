@@ -1,5 +1,10 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 import { SubmitStudentAttendanceDto } from './dto/submit-student-attendance.dto';
 import { SubmitTeacherAttendanceDto } from './dto/submit-teacher-attendance.dto';
 
@@ -111,7 +116,7 @@ export class AttendanceService {
           where: { deletedAt: null },
           include: {
             student: {
-              include: { user: true },
+              include: { user: { select: SAFE_USER_SELECT } },
             },
           },
         },
@@ -135,7 +140,24 @@ export class AttendanceService {
     studentId: string,
     year: number,
     month: number,
+    user?: { id: string; role: string },
   ) {
+    if (user?.role === 'STUDENT') {
+      const ownStudent = await this.prisma.student.findFirst({
+        where: { academyId, userId: user.id, deletedAt: null },
+        select: { id: true },
+      });
+      if (!ownStudent || ownStudent.id !== studentId) {
+        throw new ForbiddenException(
+          'You are not authorized to view another student\'s attendance report.',
+        );
+      }
+    }
+
+    if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+      throw new BadRequestException('Valid year and month (1-12) are required.');
+    }
+
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0);
 
@@ -145,6 +167,7 @@ export class AttendanceService {
         studentId,
         deletedAt: null,
         attendance: {
+          deletedAt: null,
           date: {
             gte: startDate,
             lte: endDate,
@@ -181,7 +204,11 @@ export class AttendanceService {
     };
   }
 
-  async getStudentSubjectWiseAttendance(academyId: string, studentId: string) {
+  async getStudentSubjectWiseAttendance(
+    academyId: string,
+    studentId: string,
+    user?: { id: string; role: string },
+  ) {
     const student = await this.prisma.student.findFirst({
       where: { id: studentId, academyId, deletedAt: null },
       include: {
@@ -195,6 +222,12 @@ export class AttendanceService {
       },
     });
 
+    if (user?.role === 'STUDENT' && (!student || student.userId !== user.id)) {
+      throw new ForbiddenException(
+        'You are not authorized to view another student\'s subject-wise attendance.',
+      );
+    }
+
     if (!student || !student.course) {
       return {
         studentId,
@@ -205,58 +238,71 @@ export class AttendanceService {
     }
 
     const subjects = student.course.subjects;
+    const subjectIds = subjects.map((s: any) => s.id);
+
+    // Single batched query to eliminate N+1 loop across subjects
+    const allRecords =
+      subjectIds.length > 0
+        ? await this.prisma.attendanceRecord.findMany({
+            where: {
+              academyId,
+              studentId,
+              deletedAt: null,
+              attendance: {
+                subjectId: { in: subjectIds },
+                deletedAt: null,
+              },
+            },
+            include: {
+              attendance: {
+                select: { subjectId: true },
+              },
+            },
+          })
+        : [];
+
+    const recordsBySubject = new Map<string, any[]>();
+    for (const rec of allRecords) {
+      const sid = rec.attendance?.subjectId;
+      if (!sid) continue;
+      if (!recordsBySubject.has(sid)) {
+        recordsBySubject.set(sid, []);
+      }
+      recordsBySubject.get(sid)!.push(rec);
+    }
+
     let totalPresentSum = 0;
     let totalSessionsSum = 0;
 
-    const subjectStats = await Promise.all(
-      subjects.map(async (subj: any) => {
-        const records = await this.prisma.attendanceRecord.findMany({
-          where: {
-            academyId,
-            studentId,
-            deletedAt: null,
-            attendance: {
-              subjectId: subj.id,
-              deletedAt: null,
-            },
-          },
-        });
+    const subjectStats = subjects.map((subj: any) => {
+      const records = recordsBySubject.get(subj.id) || [];
+      const totalSessions = records.length;
+      const presentCount = records.filter(
+        (r: any) => r.status === 'present' || r.status === 'late',
+      ).length;
+      const percentage =
+        totalSessions > 0
+          ? parseFloat(((presentCount / totalSessions) * 100).toFixed(1))
+          : 0;
 
-        const totalSessions = records.length;
-        const presentCount = records.filter(
-          (r: any) => r.status === 'present' || r.status === 'late',
-        ).length;
-        const percentage =
-          totalSessions > 0
-            ? parseFloat(((presentCount / totalSessions) * 100).toFixed(1))
-            : 100;
+      totalSessionsSum += totalSessions;
+      totalPresentSum += presentCount;
 
-        totalSessionsSum += totalSessions;
-        totalPresentSum += presentCount;
-
-        return {
-          subjectId: subj.id,
-          subjectName: subj.name,
-          subjectCode: subj.code,
-          totalSessions,
-          presentCount,
-          absentCount: totalSessions - presentCount,
-          percentage,
-        };
-      }),
-    );
+      return {
+        subjectId: subj.id,
+        subjectName: subj.name,
+        subjectCode: subj.code,
+        totalSessions,
+        presentCount,
+        absentCount: totalSessions - presentCount,
+        percentage,
+      };
+    });
 
     const overallPercentage =
       totalSessionsSum > 0
         ? parseFloat(((totalPresentSum / totalSessionsSum) * 100).toFixed(1))
-        : subjectStats.length > 0
-          ? parseFloat(
-              (
-                subjectStats.reduce((acc, curr) => acc + curr.percentage, 0) /
-                subjectStats.length
-              ).toFixed(1),
-            )
-          : 100;
+        : 0;
 
     return {
       studentId,
@@ -314,7 +360,7 @@ export class AttendanceService {
       },
       include: {
         teacher: {
-          include: { user: true },
+          include: { user: { select: SAFE_USER_SELECT } },
         },
       },
     });

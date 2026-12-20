@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
@@ -9,25 +10,21 @@ import { UpdateTeacherDto } from './dto/update-teacher.dto';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
 import { ApproveLeaveDto } from './dto/approve-leave.dto';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 
 function generateSecureTeacherPassword(): string {
   const chars =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
   let password = '';
-  for (let i = 0; i < 12; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
+  for (let i = 0; i < 16; i++) {
+    password += chars.charAt(crypto.randomInt(0, chars.length));
   }
   return password;
 }
 
-function getTeacherPassword(user: any, employeeNumber: string): string {
-  if (user?.initialPassword) {
-    return user.initialPassword;
-  }
-  const code = (employeeNumber || 'TCH')
-    .replace(/[^a-zA-Z0-9]/g, '')
-    .toUpperCase();
-  return `Tch#${code}2026!`;
+function getTeacherPassword(_user: any, _employeeNumber: string): string | null {
+  return null;
 }
 
 @Injectable()
@@ -125,27 +122,17 @@ export class TeacherService {
     academyId: string,
     filters: { search?: string; page?: number; limit?: number },
   ) {
-    const page = filters.page || 1;
-    const limit = filters.limit || 100;
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 20));
     const skip = (page - 1) * limit;
 
     const whereClause: any = {
+      academyId,
       deletedAt: null,
     };
 
-    if (
-      academyId &&
-      academyId !== 'platform' &&
-      academyId !== 'platform-global'
-    ) {
-      whereClause.OR = [
-        { academyId },
-        { academyId: 'a1111111-1111-1111-1111-111111111111' },
-      ];
-    }
-
     if (filters.search) {
-      const searchTerms = [
+      whereClause.OR = [
         { employeeNumber: { contains: filters.search, mode: 'insensitive' } },
         { designation: { contains: filters.search, mode: 'insensitive' } },
         {
@@ -158,13 +145,6 @@ export class TeacherService {
           },
         },
       ];
-
-      if (whereClause.OR) {
-        whereClause.AND = [{ OR: whereClause.OR }, { OR: searchTerms }];
-        delete whereClause.OR;
-      } else {
-        whereClause.OR = searchTerms;
-      }
     }
 
     const [teachers, total] = await Promise.all([
@@ -245,7 +225,7 @@ export class TeacherService {
     const teacher = await this.prisma.teacher.findFirst({
       where: { id, academyId, deletedAt: null },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
       },
     });
 
@@ -297,7 +277,7 @@ export class TeacherService {
           joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : undefined,
           salaryStructure: dto.salaryStructure,
         },
-        include: { user: true },
+        include: { user: { select: SAFE_USER_SELECT } },
       });
 
       return {
@@ -374,20 +354,44 @@ export class TeacherService {
       throw new NotFoundException(`Teacher profile not found.`);
     }
 
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = new Date(dto.endsAt);
+    if (isNaN(startsAt.getTime()) || isNaN(endsAt.getTime()) || endsAt < startsAt) {
+      throw new BadRequestException(
+        'Leave end date must be equal to or after the start date.',
+      );
+    }
+
     return this.prisma.teacherLeave.create({
       data: {
         academyId,
         teacherId,
         leaveType: dto.leaveType,
-        startsAt: new Date(dto.startsAt),
-        endsAt: new Date(dto.endsAt),
+        startsAt,
+        endsAt,
         status: 'pending',
         reason: dto.reason,
       },
     });
   }
 
-  async findLeaves(academyId: string, teacherId: string) {
+  async findLeaves(
+    academyId: string,
+    teacherId: string,
+    user?: { id: string; role: string },
+  ) {
+    if (user?.role === 'TEACHER') {
+      const own = await this.prisma.teacher.findFirst({
+        where: { academyId, userId: user.id, deletedAt: null },
+        select: { id: true },
+      });
+      if (!own || own.id !== teacherId) {
+        throw new ForbiddenException(
+          'You are not authorized to view another teacher\'s leave history.',
+        );
+      }
+    }
+
     return this.prisma.teacherLeave.findMany({
       where: { teacherId, academyId, deletedAt: null },
       orderBy: { startsAt: 'desc' },
@@ -423,53 +427,59 @@ export class TeacherService {
   // ==========================================
 
   async getTimetable(academyId: string, teacherId: string) {
-    try {
-      // Direct raw query timetable selection from class_schedules table
-      const schedules = await this.prisma.$queryRaw`
-        SELECT day_of_week, start_time, end_time, subject_id, room 
-        FROM class_schedules 
-        WHERE teacher_id = ${teacherId}::uuid AND academy_id = ${academyId}::uuid AND deleted_at IS NULL
-      `;
-      return schedules;
-    } catch (err) {
-      // Return fallback demo schedules structure
-      return [
-        {
-          dayOfWeek: 'Monday',
-          startTime: '09:00',
-          endTime: '10:00',
-          subject: 'Algebra-I',
-          room: 'Classroom-4',
-        },
-        {
-          dayOfWeek: 'Wednesday',
-          startTime: '11:00',
-          endTime: '12:00',
-          subject: 'Calculus-II',
-          room: 'Lab-A',
-        },
-      ];
-    }
+    const schedules = await this.prisma.classSchedule.findMany({
+      where: {
+        academyId,
+        teacherId,
+        deletedAt: null,
+      },
+      include: {
+        subject: { select: { id: true, name: true, code: true } },
+        batch: { select: { id: true, name: true, code: true } },
+      },
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+    });
+
+    return schedules.map((s) => ({
+      id: s.id,
+      dayOfWeek: s.dayOfWeek,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      subjectId: s.subjectId,
+      subject: s.subject?.name || '',
+      batch: s.batch?.name || '',
+      room: s.room || '',
+    }));
   }
 
-  async getSalary(academyId: string, id: string) {
+  async getSalary(
+    academyId: string,
+    id: string,
+    user?: { id: string; role: string },
+  ) {
     const teacher = await this.prisma.teacher.findFirst({
       where: { id, academyId, deletedAt: null },
-      select: { salaryStructure: true },
+      select: { id: true, userId: true, salaryStructure: true },
     });
 
     if (!teacher) {
       throw new NotFoundException(`Teacher profile not found.`);
     }
 
+    if (user?.role === 'TEACHER' && teacher.userId !== user.id) {
+      throw new ForbiddenException(
+        'You are not authorized to view another teacher\'s salary details.',
+      );
+    }
+
     return teacher.salaryStructure;
   }
 
   async findOneByUser(academyId: string, userId: string) {
-    let teacher = await this.prisma.teacher.findFirst({
-      where: { userId, deletedAt: null },
+    const teacher = await this.prisma.teacher.findFirst({
+      where: { academyId, userId, deletedAt: null },
       include: {
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         branch: true,
         schedules: {
           where: { deletedAt: null },
@@ -489,75 +499,6 @@ export class TeacherService {
         },
       },
     });
-
-    if (!teacher) {
-      const user = await this.prisma.user.findUnique({ where: { id: userId } });
-      if (user?.email) {
-        teacher = await this.prisma.teacher.findFirst({
-          where: {
-            deletedAt: null,
-            user: { email: { equals: user.email, mode: 'insensitive' } },
-          },
-          include: {
-            user: true,
-            branch: true,
-            schedules: {
-              where: { deletedAt: null },
-              include: { subject: true, batch: true },
-            },
-            teacherSubjects: {
-              where: { deletedAt: null },
-              include: {
-                subject: true,
-                batch: true,
-                course: true,
-                branch: true,
-              },
-            },
-          },
-        });
-      }
-    }
-
-    if (!teacher) {
-      const user = await this.prisma.user.findUnique({ where: { id: userId } });
-      if (user) {
-        const defaultAcademy = await this.prisma.academy.findFirst({
-          where: { deletedAt: null },
-        });
-        const defaultAcademyId =
-          academyId ||
-          defaultAcademy?.id ||
-          'a1111111-1111-1111-1111-111111111111';
-        const empCode = `TCH-${Math.floor(1000 + Math.random() * 9000)}`;
-        teacher = await this.prisma.teacher.create({
-          data: {
-            academyId: defaultAcademyId,
-            userId: user.id,
-            employeeNumber: empCode,
-            designation: 'Lecturer',
-            qualification: 'M.Tech',
-          },
-          include: {
-            user: true,
-            branch: true,
-            schedules: {
-              where: { deletedAt: null },
-              include: { subject: true, batch: true },
-            },
-            teacherSubjects: {
-              where: { deletedAt: null },
-              include: {
-                subject: true,
-                batch: true,
-                course: true,
-                branch: true,
-              },
-            },
-          },
-        });
-      }
-    }
 
     if (!teacher) {
       throw new NotFoundException(

@@ -12,7 +12,9 @@ const dbUrl = process.env.DATABASE_URL || process.env.DIRECT_URL;
 const isRemote = dbUrl?.includes('supabase') || dbUrl?.includes('aws') || dbUrl?.includes('pooler');
 const pool = new Pool({
   connectionString: dbUrl,
-  ssl: isRemote ? { rejectUnauthorized: false } : undefined,
+  ssl: isRemote
+    ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+    : undefined,
 });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
@@ -160,8 +162,13 @@ async function main() {
     });
   }
 
-  // 7. Primary Admin Account Creation (Only Admin account seeded for production management)
-  const hashedPassword = await bcrypt.hash('admin', 10);
+  // 7. Primary Admin Account Creation
+  const isProd = process.env.NODE_ENV === 'production';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || (isProd ? '' : 'admin');
+  if (!adminPassword) {
+    throw new Error('SEED_ADMIN_PASSWORD must be set when running seed in production.');
+  }
+  const hashedPassword = await bcrypt.hash(adminPassword, 12);
   const adminUserId = '11111111-1111-1111-1111-111111111111';
 
   await prisma.user.upsert({
@@ -181,7 +188,13 @@ async function main() {
     },
   });
 
-  // 8. Seed Demo Teachers for Roster
+  // 8. Seed Demo Teachers for Roster (non-production only)
+  if (isProd) {
+    console.log('Skipping demo teacher seed in production mode.');
+    return;
+  }
+
+  const demoTeacherPassword = process.env.SEED_DEMO_PASSWORD || 'Teacher123!';
   const demoTeachers = [
     {
       id: '21111111-1111-1111-1111-111111111111',
@@ -219,7 +232,7 @@ async function main() {
   ];
 
   for (const t of demoTeachers) {
-    const tPass = await bcrypt.hash('Teacher123!', 10);
+    const tPass = await bcrypt.hash(demoTeacherPassword, 12);
     const u = await prisma.user.upsert({
       where: { id: t.userId },
       update: {
@@ -235,7 +248,6 @@ async function main() {
         academyId,
         email: t.email,
         passwordHash: tPass,
-        initialPassword: 'Teacher123!',
         firstName: t.firstName,
         lastName: t.lastName,
         phone: t.phone,

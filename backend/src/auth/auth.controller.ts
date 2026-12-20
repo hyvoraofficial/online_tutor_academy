@@ -1,12 +1,16 @@
 import {
   Controller,
+  Get,
   Post,
   Body,
   Req,
+  Res,
   UseGuards,
   HttpCode,
   HttpStatus,
+  UnauthorizedException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -34,11 +38,65 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  private setSessionCookies(
+    res: Response,
+    accessToken: string,
+    refreshToken: string,
+  ) {
+    const isProduction = process.env.NODE_ENV === 'production';
+    res.cookie('hyvora_access_token', accessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      maxAge: 15 * 60 * 1000, // 15 minutes
+      path: '/',
+    });
+    res.cookie('hyvora_refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      path: '/api/v1/auth',
+    });
+  }
+
+  private clearSessionCookies(res: Response) {
+    const isProduction = process.env.NODE_ENV === 'production';
+    res.clearCookie('hyvora_access_token', {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+    });
+    res.clearCookie('hyvora_refresh_token', {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/api/v1/auth',
+    });
+  }
+
+  private readCookie(req: any, name: string): string | undefined {
+    const header = req?.headers?.cookie;
+    if (!header || typeof header !== 'string') return undefined;
+    for (const part of header.split(';')) {
+      const [k, ...rest] = part.trim().split('=');
+      if (k === name && rest.length > 0) {
+        return decodeURIComponent(rest.join('='));
+      }
+    }
+    return undefined;
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(TenantGuard)
   @ApiOperation({ summary: 'Authenticate user credentials and fetch tokens' })
-  async login(@Req() req: any, @Body() dto: LoginDto) {
+  async login(
+    @Req() req: any,
+    @Res({ passthrough: true }) res: Response,
+    @Body() dto: LoginDto,
+  ) {
     const ip =
       req.ip || req.headers['x-forwarded-for'] || req.connection?.remoteAddress;
     const userAgent = req.headers['user-agent'];
@@ -48,6 +106,11 @@ export class AuthController {
       dto,
       ip,
       userAgent,
+    );
+    this.setSessionCookies(
+      res,
+      data.tokens.accessToken,
+      data.tokens.refreshToken,
     );
     return {
       success: true,
@@ -61,8 +124,18 @@ export class AuthController {
   @ApiOperation({
     summary: 'Rotate active JSON Web Access Token using Refresh Token',
   })
-  async refresh(@Body() dto: RefreshTokenDto) {
-    const data = await this.authService.refresh(dto.refreshToken);
+  async refresh(
+    @Req() req: any,
+    @Res({ passthrough: true }) res: Response,
+    @Body() dto: RefreshTokenDto,
+  ) {
+    const refreshToken =
+      dto?.refreshToken || this.readCookie(req, 'hyvora_refresh_token');
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is required.');
+    }
+    const data = await this.authService.refresh(refreshToken);
+    this.setSessionCookies(res, data.accessToken, data.refreshToken);
     return {
       success: true,
       data,
@@ -77,8 +150,9 @@ export class AuthController {
   @ApiOperation({
     summary: 'Revoke active refresh tokens and terminate session',
   })
-  async logout(@Req() req: any) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
+    this.clearSessionCookies(res);
     return {
       success: true,
       message: 'Logged out successfully, refresh token revoked.',
@@ -124,6 +198,18 @@ export class AuthController {
   async verifyEmail(@Req() req: any, @Body() dto: VerifyEmailDto) {
     const data = await this.authService.verifyEmail(req.tenant.id, dto.token);
     return data;
+  }
+
+  @Get('me')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Return authenticated user profile and active role' })
+  async me(@Req() req: any) {
+    return this.authService.getCurrentUser(
+      req.user.id,
+      req.user.academyId,
+      req.user.role,
+    );
   }
 
   @Post('change-password')

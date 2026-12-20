@@ -5,6 +5,7 @@ import {
   IsDateString,
   IsOptional,
   IsNumber,
+  Min,
 } from 'class-validator';
 
 export class CreateFeeAllocationDto {
@@ -38,6 +39,7 @@ export class CreateFeeAllocationDto {
     required: false,
   })
   @IsNumber()
+  @Min(0)
   @IsOptional()
   discountAmount?: number;
 }

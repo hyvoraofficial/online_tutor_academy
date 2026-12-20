@@ -2,8 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SAFE_USER_SELECT } from '../common/constants/safe-select';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
 import { CreateFeeAllocationDto } from './dto/create-fee-allocation.dto';
 import { InitializeTransactionDto } from './dto/initialize-transaction.dto';
@@ -86,6 +88,7 @@ export class FinanceService {
       );
     }
 
+    // Store gross fee amount in totalAmount to satisfy CHECK (paid_amount + discount_amount <= total_amount)
     return this.prisma.feeAllocation.create({
       data: {
         academyId,
@@ -93,33 +96,50 @@ export class FinanceService {
         studentId: dto.studentId,
         dueDate: new Date(dto.dueDate),
         status: 'unpaid',
-        totalAmount: finalAmount,
-        paidAmount: 0.0,
+        totalAmount,
+        paidAmount: new Prisma.Decimal(0),
         discountAmount: discountDecimal,
       },
     });
   }
 
-  async findAllAllocations(academyId: string, studentId?: string) {
+  async findAllAllocations(
+    academyId: string,
+    studentId?: string,
+    user?: { id: string; role: string },
+  ) {
     const whereClause: any = { academyId, deletedAt: null };
-    if (studentId) whereClause.studentId = studentId;
+    if (user?.role === 'STUDENT') {
+      const ownStudent = await this.prisma.student.findFirst({
+        where: { academyId, userId: user.id, deletedAt: null },
+        select: { id: true },
+      });
+      if (!ownStudent) return [];
+      whereClause.studentId = ownStudent.id;
+    } else if (studentId) {
+      whereClause.studentId = studentId;
+    }
 
     return this.prisma.feeAllocation.findMany({
       where: whereClause,
       include: {
         feeStructure: true,
-        student: { include: { user: true } },
+        student: { include: { user: { select: SAFE_USER_SELECT } } },
       },
       orderBy: { dueDate: 'asc' },
     });
   }
 
-  async findOneAllocation(academyId: string, id: string) {
+  async findOneAllocation(
+    academyId: string,
+    id: string,
+    user?: { id: string; role: string },
+  ) {
     const allocation = await this.prisma.feeAllocation.findFirst({
       where: { id, academyId, deletedAt: null },
       include: {
         feeStructure: true,
-        student: { include: { user: true } },
+        student: { include: { user: { select: SAFE_USER_SELECT } } },
         payments: { where: { deletedAt: null } },
         transactions: { where: { deletedAt: null } },
       },
@@ -128,6 +148,12 @@ export class FinanceService {
     if (!allocation) {
       throw new NotFoundException(
         `Allocation profile with ID "${id}" not found.`,
+      );
+    }
+
+    if (user?.role === 'STUDENT' && allocation.student?.userId !== user.id) {
+      throw new ForbiddenException(
+        'You are not authorized to view another student\'s fee allocation.',
       );
     }
 
@@ -281,25 +307,54 @@ export class FinanceService {
     recordedBy: string,
     dto: RecordPaymentDto,
   ) {
-    const allocation = await this.prisma.feeAllocation.findFirst({
-      where: { id: dto.feeAllocationId, academyId, deletedAt: null },
-    });
-
-    if (!allocation) {
-      throw new NotFoundException('Fee allocation profile not found.');
-    }
-
     const amountDecimal = new Prisma.Decimal(dto.amountPaid.toString());
-    const remainingBalance = allocation.totalAmount.minus(
-      allocation.paidAmount,
-    );
-
-    if (amountDecimal.greaterThan(remainingBalance)) {
-      throw new BadRequestException('Paid amount exceeds remaining balance.');
+    if (amountDecimal.lessThanOrEqualTo(0)) {
+      throw new BadRequestException('Payment amount must be greater than zero.');
     }
 
+    // Lock allocation row inside transaction to prevent concurrent lost updates / overpayment
     return this.prisma.$transaction(async (tx: any) => {
-      const receiptNo = `REC-OFF-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const lockedRows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          total_amount: Prisma.Decimal;
+          paid_amount: Prisma.Decimal;
+          discount_amount: Prisma.Decimal;
+          status: string;
+        }>
+      >`
+        SELECT id, total_amount, paid_amount, discount_amount, status
+        FROM fee_allocations
+        WHERE id = ${dto.feeAllocationId}::uuid
+          AND academy_id = ${academyId}::uuid
+          AND deleted_at IS NULL
+        FOR UPDATE
+      `;
+
+      const locked = lockedRows?.[0];
+      if (!locked) {
+        throw new NotFoundException('Fee allocation profile not found.');
+      }
+
+      if (locked.status === 'void' || locked.status === 'paid') {
+        throw new BadRequestException(
+          `Cannot record payment for an allocation with status "${locked.status}".`,
+        );
+      }
+
+      const currentTotal = new Prisma.Decimal(locked.total_amount.toString());
+      const currentPaid = new Prisma.Decimal(locked.paid_amount.toString());
+      const currentDiscount = new Prisma.Decimal(
+        (locked.discount_amount || 0).toString(),
+      );
+      const netPayable = currentTotal.minus(currentDiscount);
+      const remainingBalance = netPayable.minus(currentPaid);
+
+      if (amountDecimal.greaterThan(remainingBalance)) {
+        throw new BadRequestException('Paid amount exceeds remaining balance.');
+      }
+
+      const receiptNo = `REC-OFF-${Date.now()}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
 
       // 1. Create realized payment ledger
       const payment = await tx.payment.create({
@@ -315,11 +370,9 @@ export class FinanceService {
         },
       });
 
-      // 2. Update allocation status
-      const totalPaid = allocation.paidAmount.add(amountDecimal);
-      const isCompleted = totalPaid.greaterThanOrEqualTo(
-        allocation.totalAmount,
-      );
+      // 2. Update allocation status against net payable (total - discount)
+      const totalPaid = currentPaid.add(amountDecimal);
+      const isCompleted = totalPaid.greaterThanOrEqualTo(netPayable);
 
       await tx.feeAllocation.update({
         where: { id: dto.feeAllocationId },
@@ -333,12 +386,29 @@ export class FinanceService {
     });
   }
 
-  async getPaymentHistory(academyId: string, studentId: string) {
+  async getPaymentHistory(
+    academyId: string,
+    studentId: string,
+    user?: { id: string; role: string },
+  ) {
+    if (user?.role === 'STUDENT') {
+      const ownStudent = await this.prisma.student.findFirst({
+        where: { academyId, userId: user.id, deletedAt: null },
+        select: { id: true },
+      });
+      if (!ownStudent || ownStudent.id !== studentId) {
+        throw new ForbiddenException(
+          'You are not authorized to view another student\'s payment history.',
+        );
+      }
+    }
+
     return this.prisma.payment.findMany({
       where: {
         academyId,
         feeAllocation: {
           studentId,
+          deletedAt: null,
         },
         deletedAt: null,
       },
@@ -351,14 +421,18 @@ export class FinanceService {
     });
   }
 
-  async getReceipt(academyId: string, id: string) {
+  async getReceipt(
+    academyId: string,
+    id: string,
+    user?: { id: string; role: string },
+  ) {
     const payment = await this.prisma.payment.findFirst({
       where: { id, academyId, deletedAt: null },
       include: {
         feeAllocation: {
           include: {
             feeStructure: true,
-            student: { include: { user: true } },
+            student: { include: { user: { select: SAFE_USER_SELECT } } },
           },
         },
       },
@@ -366,6 +440,15 @@ export class FinanceService {
 
     if (!payment) {
       throw new NotFoundException('Receipt ledger record not found.');
+    }
+
+    if (
+      user?.role === 'STUDENT' &&
+      payment.feeAllocation?.student?.userId !== user.id
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to view another student\'s receipt.',
+      );
     }
 
     return {

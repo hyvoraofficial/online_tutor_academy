@@ -9,6 +9,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -38,6 +39,7 @@ export class MediaController {
 
   @Post('upload/presign')
   @HttpCode(HttpStatus.OK)
+  @RequirePermissions('materials:create')
   @ApiOperation({
     summary:
       'Generate pre-signed upload URL parameters for direct Supabase/S3 transfers',
@@ -63,10 +65,14 @@ export class MediaController {
     summary: 'Generate transient signed download URL for secure asset reads',
   })
   @ApiParam({ name: 'id', description: 'Media File UUID' })
-  async generateSignedDownloadUrl(@Req() req: any, @Param('id') id: string) {
+  async generateSignedDownloadUrl(
+    @Req() req: any,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     const data = await this.mediaService.generateSignedDownloadUrl(
       req.tenant.id,
       id,
+      req.user,
     );
     return {
       success: true,
@@ -76,13 +82,16 @@ export class MediaController {
   }
 
   @Delete(':id')
-  @RequirePermissions('students:delete')
+  @RequirePermissions('media:delete')
   @ApiOperation({
     summary:
       'Delete file metadata and storage backends references (Staff only)',
   })
   @ApiParam({ name: 'id', description: 'Media File UUID' })
-  async deleteFile(@Req() req: any, @Param('id') id: string) {
+  async deleteFile(
+    @Req() req: any,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     const data = await this.mediaService.deleteFile(req.tenant.id, id);
     return {
       success: true,

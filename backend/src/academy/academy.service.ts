@@ -77,6 +77,68 @@ export class AcademyService {
     });
   }
 
+  async getPlatformStats() {
+    const [
+      academies,
+      totalUsers,
+      totalStudents,
+      totalTeachers,
+      activeSubscriptions,
+    ] = await Promise.all([
+      this.prisma.academy.findMany({
+        where: { deletedAt: null },
+        include: {
+          subscriptions: {
+            where: { deletedAt: null },
+            orderBy: { endsAt: 'desc' },
+            take: 1,
+          },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.student.count({ where: { deletedAt: null } }),
+      this.prisma.teacher.count({ where: { deletedAt: null } }),
+      this.prisma.subscription.findMany({
+        where: { deletedAt: null, status: 'active' },
+        select: { price: true, billingCycle: true, planName: true },
+      }),
+    ]);
+
+    const activeAcademies = academies.filter((a) => a.status === 'active').length;
+    const suspendedAcademies = academies.filter((a) => a.status !== 'active').length;
+    const monthlySubscriptionRevenue = activeSubscriptions.reduce((sum, s) => {
+      const price = Number(s.price || 0);
+      return (
+        sum +
+        (s.billingCycle === 'yearly' || s.billingCycle === 'annual'
+          ? price / 12
+          : price)
+      );
+    }, 0);
+
+    return {
+      totalAcademies: academies.length,
+      activeAcademies,
+      suspendedAcademies,
+      totalUsers,
+      totalStudents,
+      totalTeachers,
+      activeSubscriptionsCount: activeSubscriptions.length,
+      monthlySubscriptionRevenue: parseFloat(monthlySubscriptionRevenue.toFixed(2)),
+      academies: academies.map((a) => ({
+        id: a.id,
+        name: a.name,
+        subdomain: a.subdomain,
+        status: a.status,
+        tier: a.subscriptions[0]?.planName || 'Standard',
+        renewalDate: a.subscriptions[0]?.endsAt
+          ? a.subscriptions[0].endsAt.toISOString().split('T')[0]
+          : '—',
+      })),
+    };
+  }
+
   async findOne(id: string) {
     const academy = await this.prisma.academy.findFirst({
       where: { id, deletedAt: null },
@@ -97,6 +159,22 @@ export class AcademyService {
   }
 
   async updateSettings(academyId: string, dto: UpdateAcademySettingsDto) {
+    // Verify referenced media assets belong to the same academy
+    for (const field of ['logoId', 'faviconId'] as const) {
+      const mediaId = dto[field];
+      if (mediaId) {
+        const asset = await this.prisma.mediaFile.findFirst({
+          where: { id: mediaId, academyId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!asset) {
+          throw new BadRequestException(
+            `Referenced ${field} media asset does not exist in this academy.`,
+          );
+        }
+      }
+    }
+
     // Assert settings row presence (init if missing)
     const settingsExists = await this.prisma.academySetting.findUnique({
       where: { academyId },
@@ -172,8 +250,8 @@ export class AcademyService {
         data: { deletedAt: now },
       });
 
-      // Soft delete settings
-      await tx.academySetting.update({
+      // Soft delete settings (use updateMany to avoid P2025 if missing)
+      await tx.academySetting.updateMany({
         where: { academyId: id },
         data: { deletedAt: now },
       });

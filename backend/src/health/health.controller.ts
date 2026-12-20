@@ -20,11 +20,10 @@ export class HealthController {
         database: 'connected',
         timestamp: new Date().toISOString(),
       };
-    } catch (err: any) {
+    } catch {
       throw new InternalServerErrorException({
         status: 'down',
         database: 'disconnected',
-        error: err.message || 'Database connection error',
       });
     }
   }

@@ -10,7 +10,7 @@ export function proxy(request: NextRequest) {
   const isVercel = hostname.includes('vercel.app');
   const parts = hostname.split('.');
   
-  let subdomain = 'platform';
+  let subdomain = 'hyvora';
   if (isLocalhost) {
     if (parts.length > 1 && !parts[0].startsWith('localhost')) {
       subdomain = parts[0];
@@ -20,10 +20,10 @@ export function proxy(request: NextRequest) {
     if (parts.length > 3) {
       subdomain = parts[0];
     } else {
-      subdomain = 'platform';
+      subdomain = 'hyvora';
     }
   } else {
-    if (parts.length > 2) {
+    if (parts.length > 2 && parts[0] !== 'www' && parts[0] !== 'app') {
       subdomain = parts[0];
     }
   }

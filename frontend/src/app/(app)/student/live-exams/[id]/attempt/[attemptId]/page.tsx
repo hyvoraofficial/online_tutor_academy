@@ -155,10 +155,10 @@ export default function CBTExamAttemptPage({
       setAttemptData(data);
       setAnswers(data.answers || {});
 
-      // Calculate initial timer from expiresAt
-      const now = new Date().getTime();
+      // Calculate initial timer using server clock offset to prevent client clock skew
+      const serverNow = data.serverTime ? new Date(data.serverTime).getTime() : Date.now();
       const expiry = new Date(data.expiresAt).getTime();
-      const diffSecs = Math.max(0, Math.floor((expiry - now) / 1000));
+      const diffSecs = Math.max(0, Math.floor((expiry - serverNow) / 1000));
       setTimeLeftSeconds(diffSecs);
 
       // Mark current first question visited

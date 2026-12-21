@@ -476,6 +476,72 @@ describe('Security Hardening Verification', () => {
       const service = new AuthService(prisma, jwt);
       await expect(service.refresh('tampered-token')).rejects.toThrow(UnauthorizedException);
     });
+
+    it('supports username local-part and tenant-scoped admin alias login with strict bcrypt verification', async () => {
+      const realHash = await bcrypt.hash('StrongAdmin!2026', 4);
+      const adminUser = {
+        id: 'u-admin',
+        academyId: 'a-hyvora',
+        email: 'hyvora.official@gmail.com',
+        firstName: 'Hyvora',
+        lastName: 'Admin',
+        passwordHash: realHash,
+        status: 'active',
+        isDefaultPassword: false,
+        userRoles: [{ role: { code: 'ACADEMY_ADMIN' } }],
+      };
+
+      const prisma = {
+        user: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest
+            .fn()
+            // local-part lookup for "admin" returns none
+            .mockResolvedValueOnce([])
+            // tenant-scoped ACADEMY_ADMIN alias returns real admin
+            .mockResolvedValueOnce([adminUser])
+            // wrong password check
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([adminUser])
+            // local-part lookup for "hyvora.official" returns real admin
+            .mockResolvedValueOnce([adminUser]),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        teacher: { findFirst: jest.fn().mockResolvedValue(null) },
+        student: { findFirst: jest.fn().mockResolvedValue(null) },
+        loginActivity: { create: jest.fn().mockResolvedValue({}) },
+        $transaction: jest.fn().mockResolvedValue([]),
+      } as any;
+      const jwt = {
+        signAsync: jest.fn().mockResolvedValue('signed-jwt'),
+      } as any;
+      const service = new AuthService(prisma, jwt);
+
+      const res1 = await service.authenticate('a-hyvora', {
+        email: 'admin',
+        password: 'StrongAdmin!2026',
+        role: 'ACADEMY_ADMIN',
+      } as any);
+      expect(res1.user.email).toBe('hyvora.official@gmail.com');
+      expect(res1.user.role).toBe('ACADEMY_ADMIN');
+
+      // Wrong password via "admin" alias must still fail
+      await expect(
+        service.authenticate('a-hyvora', {
+          email: 'admin',
+          password: 'wrong-password',
+          role: 'ACADEMY_ADMIN',
+        } as any),
+      ).rejects.toThrow(UnauthorizedException);
+
+      // Email local-part username ("hyvora.official") succeeds within same academy
+      const res2 = await service.authenticate('a-hyvora', {
+        email: 'hyvora.official',
+        password: 'StrongAdmin!2026',
+        role: 'ACADEMY_ADMIN',
+      } as any);
+      expect(res2.user.email).toBe('hyvora.official@gmail.com');
+    });
   });
 
   describe('FinanceService offline & ownership hardening', () => {

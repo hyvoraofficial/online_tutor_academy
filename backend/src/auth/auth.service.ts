@@ -44,12 +44,7 @@ export class AuthService {
     const isPlatformContext =
       academyId === 'platform' || academyId === 'platform-global';
     const searchIdentifier = dto.email.trim().toLowerCase();
-    const possibleEmails = Array.from(
-      new Set([
-        searchIdentifier,
-        ...(searchIdentifier === 'admin' ? ['admin@hyvora.com'] : []),
-      ]),
-    );
+    const isEmailInput = searchIdentifier.includes('@');
 
     const activeUserRolesInclude = {
       userRoles: {
@@ -58,18 +53,60 @@ export class AuthService {
       },
     };
 
-    // 1. Strictly scoped lookup by email within the requested academy
+    // 1. Strictly scoped lookup by exact email (or literal username in email column) within the requested academy
     //    (Platform context only permits SUPER_ADMIN users, verified below)
     let user = await this.prisma.user.findFirst({
       where: {
-        email: { in: possibleEmails, mode: 'insensitive' },
+        email: { equals: searchIdentifier, mode: 'insensitive' },
         deletedAt: null,
         ...(!isPlatformContext ? { academyId } : {}),
       },
       include: activeUserRolesInclude,
     });
 
-    // 2. Fallback: Search by Teacher Employee Number within the same academy
+    // 2. Username login support (non-email identifiers strictly scoped to the requested academy)
+    if (!user && !isEmailInput && !isPlatformContext) {
+      // 2a. Match unique email local-part within this academy (e.g. "hyvora.official" -> "hyvora.official@gmail.com")
+      const localPartMatches = await this.prisma.user.findMany({
+        where: {
+          academyId,
+          deletedAt: null,
+          email: { startsWith: `${searchIdentifier}@`, mode: 'insensitive' },
+        },
+        include: activeUserRolesInclude,
+        take: 2,
+      });
+      if (localPartMatches.length === 1) {
+        user = localPartMatches[0];
+      }
+    }
+
+    // 2b. "admin" username alias -> resolves strictly to the active ACADEMY_ADMIN within this academy
+    //     (Still requires full status check, role check, and bcrypt password verification!)
+    if (!user && !isEmailInput && !isPlatformContext && searchIdentifier === 'admin') {
+      const requestedRoleUpper = dto.role ? dto.role.toUpperCase() : null;
+      if (!requestedRoleUpper || requestedRoleUpper === 'ACADEMY_ADMIN') {
+        const adminMatches = await this.prisma.user.findMany({
+          where: {
+            academyId,
+            deletedAt: null,
+            userRoles: {
+              some: {
+                deletedAt: null,
+                role: { code: 'ACADEMY_ADMIN', deletedAt: null },
+              },
+            },
+          },
+          include: activeUserRolesInclude,
+          take: 2,
+        });
+        if (adminMatches.length === 1) {
+          user = adminMatches[0];
+        }
+      }
+    }
+
+    // 3. Fallback: Search by Teacher Employee Number within the same academy
     if (!user && !isPlatformContext) {
       const teacherRecord = await this.prisma.teacher.findFirst({
         where: {
@@ -89,7 +126,7 @@ export class AuthService {
       }
     }
 
-    // 3. Fallback: Search by Student Admission Number within the same academy
+    // 4. Fallback: Search by Student Admission Number within the same academy
     if (!user && !isPlatformContext) {
       const studentRecord = await this.prisma.student.findFirst({
         where: {

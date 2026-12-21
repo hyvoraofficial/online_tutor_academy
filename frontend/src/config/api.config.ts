@@ -93,111 +93,212 @@ export function getSubdomain(): string {
   return resolveTenantSubdomainFromHost(window.location.hostname);
 }
 
-  export function safeExternalUrl(rawUrl?: string | null): string | null {
-    if (!rawUrl || typeof rawUrl !== 'string') return null;
-    const trimmed = rawUrl.trim();
-    if (!trimmed) return null;
+export function safeExternalUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(
+      trimmed,
+      typeof window !== 'undefined' ? window.location.origin : 'https://localhost',
+    );
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthCookie(token: string, maxAgeSeconds: number = 604800): void {
+  if (typeof document === 'undefined') return;
+  const secureFlag =
+    typeof window !== 'undefined' && window.location.protocol === 'https:'
+      ? '; Secure'
+      : '';
+  document.cookie = `mock-auth-token=${encodeURIComponent(token)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secureFlag}`;
+}
+
+export function clearAuthStorage(): void {
+  if (typeof window === 'undefined') return;
+  const authKeys = ['auth-user', 'auth-role', 'auth-token', 'activeBranchId'];
+  for (const key of authKeys) {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  }
+  const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `mock-auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureFlag}`;
+}
+
+let pendingRefreshPromise: Promise<string | null> | null = null;
+
+/**
+ * Single-flight refresh token rotation using HttpOnly cookie.
+ * Concurrent callers share the same in-flight refresh promise.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (pendingRefreshPromise) return pendingRefreshPromise;
+
+  pendingRefreshPromise = (async () => {
     try {
-      const parsed = new URL(trimmed, typeof window !== 'undefined' ? window.location.origin : 'https://localhost');
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.href;
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Academy-Subdomain': getSubdomain(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) return null;
+      const body = await res.json();
+      const newToken = body?.data?.accessToken;
+      if (typeof newToken === 'string' && newToken) {
+        setAuthCookie(newToken, 900);
+        try {
+          sessionStorage.setItem('auth-token', newToken);
+          localStorage.setItem('auth-token', newToken);
+        } catch {}
+        return newToken;
       }
       return null;
     } catch {
       return null;
+    } finally {
+      pendingRefreshPromise = null;
     }
-  }
+  })();
 
-  export function setAuthCookie(token: string, maxAgeSeconds: number = 604800): void {
-    if (typeof document === 'undefined') return;
-    const secureFlag =
-      typeof window !== 'undefined' && window.location.protocol === 'https:'
-        ? '; Secure'
-        : '';
-    document.cookie = `mock-auth-token=${encodeURIComponent(token)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secureFlag}`;
-  }
+  return pendingRefreshPromise;
+}
 
-  export function clearAuthStorage(): void {
-    if (typeof window === 'undefined') return;
-    const authKeys = ['auth-user', 'auth-role', 'auth-token', 'activeBranchId'];
-    for (const key of authKeys) {
-      localStorage.removeItem(key);
-      sessionStorage.removeItem(key);
-    }
-    const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `mock-auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureFlag}`;
-  }
+/**
+ * Authenticated fetch wrapper sending HttpOnly cookies + CSRF header + Bearer token
+ * and performing one automatic token refresh on 401.
+ */
+export async function apiFetch(
+  endpointOrUrl: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const url = endpointOrUrl.startsWith('http')
+    ? endpointOrUrl
+    : getApiUrl(endpointOrUrl);
 
-  export function getAuthToken(): string {
-    if (typeof window === 'undefined') return '';
-
-    const nameEQ = 'mock-auth-token=';
-    const ca = document.cookie.split(';');
-    for (let i = 0; i < ca.length; i++) {
-      let c = ca[i].trim();
-      if (c.indexOf(nameEQ) === 0) {
-        const val = c.substring(nameEQ.length, c.length);
-        const val = decodeURIComponent(c.substring(nameEQ.length, c.length));
-        if (val && val !== 'null' && val !== 'undefined') return val;
-      }
-    }
-
-    const localToken = localStorage.getItem('auth-token');
-    if (localToken && localToken !== 'null' && localToken !== 'undefined') {
-      return localToken;
-    }
-
-    try {
-      const authUserStr = localStorage.getItem('auth-user');
-      if (authUserStr) {
-        const parsed = JSON.parse(authUserStr);
-        if (parsed.token) return parsed.token;
-      }
-    } catch (e) { }
-
-    return '';
-  }
-
-  export function getAuthHeaders(): Record<string, string> {
-    const token = getAuthToken();
-    const subdomain = getSubdomain();
-    const headers: Record<string, string> = {
-      'X-Academy-Subdomain': subdomain,
+  const buildHeaders = (overrideToken?: string): Record<string, string> => {
+    const base: Record<string, string> = {
+      ...getAuthHeaders(),
+      'X-Requested-With': 'XMLHttpRequest',
     };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (overrideToken) {
+      base['Authorization'] = `Bearer ${overrideToken}`;
     }
-    return headers;
+    if (init.headers) {
+      const extra = new Headers(init.headers);
+      extra.forEach((v, k) => {
+        base[k] = v;
+      });
+    }
+    return base;
+  };
+
+  let res = await fetch(url, {
+    ...init,
+    credentials: 'include',
+    headers: buildHeaders(),
+  });
+
+  if (res.status === 401) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await fetch(url, {
+        ...init,
+        credentials: 'include',
+        headers: buildHeaders(refreshed),
+      });
+    }
   }
 
-  export function getApiErrorMessage(body: any, fallback: string = 'An unexpected error occurred.'): string {
-    if (!body) return fallback;
+  return res;
+}
 
-    if (body.error?.details) {
-      if (Array.isArray(body.error.details) && body.error.details.length > 0) {
-        return body.error.details.join(', ');
-      }
-      if (typeof body.error.details === 'object') {
-        const msgs = Object.values(body.error.details).flat().filter(Boolean);
-        if (msgs.length > 0) return msgs.join(', ');
-      }
-      if (typeof body.error.details === 'string' && body.error.details.trim()) {
-        return body.error.details;
-      }
+export function getAuthToken(): string {
+  if (typeof window === 'undefined') return '';
+
+  const nameEQ = 'mock-auth-token=';
+  const ca = document.cookie.split(';');
+  for (let i = 0; i < ca.length; i++) {
+    const c = ca[i].trim();
+    if (c.indexOf(nameEQ) === 0) {
+      const val = decodeURIComponent(c.substring(nameEQ.length, c.length));
+      if (val && val !== 'null' && val !== 'undefined') return val;
     }
-
-    if (body.error?.message && body.error.message !== 'Validation failed.') {
-      return body.error.message;
-    }
-
-    if (Array.isArray(body.message) && body.message.length > 0) {
-      return body.message.join(', ');
-    }
-
-    if (typeof body.message === 'string' && body.message.trim() && body.message !== 'Validation failed.') {
-      return body.message;
-    }
-
-    return body.error?.message || body.message || fallback;
   }
 
+  const localToken = localStorage.getItem('auth-token');
+  if (localToken && localToken !== 'null' && localToken !== 'undefined') {
+    return localToken;
+  }
+
+  try {
+    const authUserStr = localStorage.getItem('auth-user');
+    if (authUserStr) {
+      const parsed = JSON.parse(authUserStr);
+      if (parsed.token) return parsed.token;
+    }
+  } catch {}
+
+  return '';
+}
+
+export function getAuthHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  const subdomain = getSubdomain();
+  const headers: Record<string, string> = {
+    'X-Academy-Subdomain': subdomain,
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export function getApiErrorMessage(
+  body: any,
+  fallback: string = 'An unexpected error occurred.',
+): string {
+  if (!body) return fallback;
+
+  if (body.error?.details) {
+    if (Array.isArray(body.error.details) && body.error.details.length > 0) {
+      return body.error.details.join(', ');
+    }
+    if (typeof body.error.details === 'object') {
+      const msgs = Object.values(body.error.details).flat().filter(Boolean);
+      if (msgs.length > 0) return msgs.join(', ');
+    }
+    if (typeof body.error.details === 'string' && body.error.details.trim()) {
+      return body.error.details;
+    }
+  }
+
+  if (body.error?.message && body.error.message !== 'Validation failed.') {
+    return body.error.message;
+  }
+
+  if (Array.isArray(body.message) && body.message.length > 0) {
+    return body.message.join(', ');
+  }
+
+  if (
+    typeof body.message === 'string' &&
+    body.message.trim() &&
+    body.message !== 'Validation failed.'
+  ) {
+    return body.message;
+  }
+
+  return body.error?.message || body.message || fallback;
+}

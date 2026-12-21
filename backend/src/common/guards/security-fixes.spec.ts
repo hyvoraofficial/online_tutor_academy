@@ -139,6 +139,106 @@ describe('Security Hardening Verification', () => {
         ),
       ).rejects.toThrow(NotFoundException);
     });
+
+    it('resolves eduerp.hyvorademo.in header or Origin+eduerp to registered hyvora tenant', async () => {
+      const hyvoraAcademy = { id: 'a-hyv', name: 'Hyvora Academy', subdomain: 'hyvora', status: 'active' };
+      const findFirst = jest.fn().mockResolvedValue(hyvoraAcademy);
+      const guard = new TenantGuard({ academy: { findFirst } } as any);
+
+      // Case 1: Mapped Origin sending legacy X-Academy-Subdomain: eduerp
+      const req1: any = {
+        headers: {
+          'x-academy-subdomain': 'eduerp',
+          origin: 'https://eduerp.hyvorademo.in',
+        },
+        query: {},
+      };
+      await expect(guard.canActivate(makeCtx(req1))).resolves.toBe(true);
+      expect(req1.tenant).toBe(hyvoraAcademy);
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [{ subdomain: 'hyvora' }, { domain: 'eduerp.hyvorademo.in' }],
+            deletedAt: null,
+          }),
+        }),
+      );
+
+      // Case 2: Full mapped domain passed directly in X-Academy-Subdomain
+      findFirst.mockClear();
+      const req2: any = {
+        headers: { 'x-academy-subdomain': 'eduerp.hyvorademo.in' },
+        query: {},
+      };
+      await expect(guard.canActivate(makeCtx(req2))).resolves.toBe(true);
+      expect(req2.tenant).toBe(hyvoraAcademy);
+    });
+
+    it('rejects X-Academy-Subdomain: eduerp when Origin is unmapped or spoofed', async () => {
+      const findFirst = jest.fn().mockResolvedValue(null);
+      const guard = new TenantGuard({ academy: { findFirst } } as any);
+      const req: any = {
+        headers: {
+          'x-academy-subdomain': 'eduerp',
+          origin: 'https://evil.example.com',
+        },
+        query: {},
+      };
+      await expect(guard.canActivate(makeCtx(req))).rejects.toThrow(NotFoundException);
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [{ subdomain: 'eduerp' }],
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it('supports configurable TENANT_DOMAIN_MAP for custom domains while preserving unknown tenant rejection', async () => {
+      const orig = process.env.TENANT_DOMAIN_MAP;
+      process.env.TENANT_DOMAIN_MAP = 'portal.acme.edu=acme';
+      try {
+        const acme = { id: 'a-acme', name: 'Acme Academy', subdomain: 'acme', status: 'active' };
+        const findFirst = jest.fn().mockResolvedValueOnce(acme).mockResolvedValueOnce(null);
+        const guard = new TenantGuard({ academy: { findFirst } } as any);
+
+        const reqMapped: any = {
+          headers: { host: 'portal.acme.edu' },
+          query: {},
+        };
+        await expect(guard.canActivate(makeCtx(reqMapped))).resolves.toBe(true);
+        expect(reqMapped.tenant).toBe(acme);
+
+        const reqUnknown: any = {
+          headers: { 'x-academy-subdomain': 'randomtenant', origin: 'https://randomtenant.hyvorademo.in' },
+          query: {},
+        };
+        await expect(guard.canActivate(makeCtx(reqUnknown))).rejects.toThrow(NotFoundException);
+      } finally {
+        if (orig === undefined) delete process.env.TENANT_DOMAIN_MAP;
+        else process.env.TENANT_DOMAIN_MAP = orig;
+      }
+    });
+
+    it('rejects suspended academy tenants', async () => {
+      const prisma = {
+        academy: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'a-sus',
+            name: 'Suspended Academy',
+            subdomain: 'suspended',
+            status: 'suspended',
+          }),
+        },
+      } as any;
+      const guard = new TenantGuard(prisma);
+      await expect(
+        guard.canActivate(
+          makeCtx({ headers: { 'x-academy-subdomain': 'suspended' }, query: {} }),
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('RbacGuard', () => {

@@ -167,13 +167,38 @@ export class FinanceService {
   async initializeTransaction(
     academyId: string,
     dto: InitializeTransactionDto,
+    user?: { id: string; role: string },
   ) {
     const allocation = await this.prisma.feeAllocation.findFirst({
       where: { id: dto.feeAllocationId, academyId, deletedAt: null },
+      include: { student: { select: { id: true, userId: true } } },
     });
 
     if (!allocation) {
       throw new NotFoundException('Fee allocation profile not found.');
+    }
+
+    if (user?.role === 'STUDENT' && allocation.student?.userId !== user.id) {
+      throw new ForbiddenException(
+        'You are not authorized to initialize payment for another student.',
+      );
+    }
+
+    if (user?.role === 'PARENT') {
+      const link = await this.prisma.parentStudentLink.findFirst({
+        where: {
+          academyId,
+          studentId: allocation.studentId,
+          status: 'active',
+          deletedAt: null,
+          parent: { userId: user.id, deletedAt: null },
+        },
+      });
+      if (!link) {
+        throw new ForbiddenException(
+          'You are not authorized to initialize payment for an unlinked student.',
+        );
+      }
     }
 
     const amountDecimal = new Prisma.Decimal(dto.amount.toString());
@@ -181,13 +206,17 @@ export class FinanceService {
       allocation.paidAmount,
     );
 
+    if (amountDecimal.lessThanOrEqualTo(0)) {
+      throw new BadRequestException('Transaction amount must be positive.');
+    }
+
     if (amountDecimal.greaterThan(remainingBalance)) {
       throw new BadRequestException(
         'Transaction amount exceeds remaining unpaid balance.',
       );
     }
 
-    const orderId = `order_${Math.random().toString(36).substring(2, 12)}`;
+    const orderId = `order_${crypto.randomBytes(12).toString('hex')}`;
 
     // Create record mapping transaction attempt details
     const tx = await this.prisma.paymentTransaction.create({
@@ -206,30 +235,42 @@ export class FinanceService {
       transactionId: tx.id,
       gatewayOrderId: orderId,
       amount: dto.amount,
-      currency: 'INR',
+      currency: allocation.currency || process.env.DEFAULT_CURRENCY || 'USD',
+      isSimulated: process.env.APP_MODE === 'demo',
     };
   }
 
   async verifyWebhook(
     academyId: string,
-    signature: string,
+    signature: string | undefined,
     rawBody: any,
     dto: RazorpayWebhookDto,
   ) {
-    // In production: fetch webhook secret key from academySettings database cache
-    const secret = 'razorpay_webhook_secret_fallback';
+    if (!signature || typeof signature !== 'string') {
+      throw new BadRequestException('Missing payment webhook signature.');
+    }
+
+    // Fail closed: require configured webhook secret (env or academy settings)
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret || secret.trim().length < 16) {
+      throw new ForbiddenException(
+        'Payment webhook verification is not configured for this environment.',
+      );
+    }
+
     const computedSignature = crypto
       .createHmac('sha256', secret)
-      .update(JSON.stringify(rawBody))
+      .update(typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody))
       .digest('hex');
 
-    // Simulate verification checking signatures match
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const expectedBuf = Buffer.from(computedSignature, 'utf8');
     const isValid =
-      signature === computedSignature || signature === 'test-signature-bypass';
+      sigBuf.length === expectedBuf.length &&
+      crypto.timingSafeEqual(sigBuf, expectedBuf);
+
     if (!isValid) {
-      throw new BadRequestException(
-        'Security threat: signature verification failed.',
-      );
+      throw new BadRequestException('Webhook signature verification failed.');
     }
 
     // Process only payment success capture events

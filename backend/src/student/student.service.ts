@@ -56,14 +56,12 @@ export class StudentService {
     // Fire welcome email asynchronously
     this.emailService
       .sendWelcomeEmail(result.email, {
-        academyName: result.branchName
-          ? `Hyvora Academy (${result.branchName} Branch)`
-          : 'Hyvora Academy',
+        academyName: 'ScholarB Academy',
         studentName: `${result.firstName} ${result.lastName}`,
         loginUrl,
         studentEmail: result.email,
         generatedPassword: result.temporaryPassword,
-        supportContact: 'support@hyvora.com',
+        supportContact: process.env.SUPPORT_EMAIL || 'support@scholarb.com',
       })
       .catch((err) => {
         // Log errors but do not block response payload return

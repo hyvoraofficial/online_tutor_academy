@@ -38,9 +38,12 @@ export class RateLimitMiddleware implements NestMiddleware {
       req.socket?.remoteAddress ||
       'unknown';
 
-    // Tight limits on auth endpoints and public CMS write endpoints
-    let windowMs = 60_000;
-    let maxRequests = 120;
+    // Tight limits on auth endpoints and public CMS write endpoints.
+    // Slightly higher limits strictly in local demo mode so switching portals during testing/presentations does not trip IP throttling.
+    const isDemoLocal =
+      process.env.APP_MODE === 'demo' && process.env.NODE_ENV !== 'production';
+    const windowMs = 60_000;
+    let maxRequests = isDemoLocal ? 600 : 120;
     let group = 'general';
 
     if (
@@ -49,16 +52,16 @@ export class RateLimitMiddleware implements NestMiddleware {
       path.endsWith('/auth/reset-password') ||
       path.endsWith('/auth/verify-email')
     ) {
-      maxRequests = 15;
+      maxRequests = isDemoLocal ? 60 : 15;
       group = 'auth';
     } else if (path.endsWith('/auth/refresh')) {
-      maxRequests = 30;
+      maxRequests = isDemoLocal ? 120 : 30;
       group = 'auth_refresh';
     } else if (
       req.method === 'POST' &&
       (path.endsWith('/cms/contact') || path.endsWith('/cms/admissions'))
     ) {
-      maxRequests = 10;
+      maxRequests = isDemoLocal ? 30 : 10;
       group = 'public_form';
     }
 

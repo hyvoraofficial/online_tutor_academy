@@ -4,21 +4,13 @@ import { QueryProvider } from '@/providers/QueryProvider';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { TenantProvider } from '@/providers/TenantProvider';
 import { AuthProvider } from '@/providers/AuthProvider';
-import { ToastProvider } from '@/providers/ToastProvider';
 import { BranchProvider } from '@/providers/BranchProvider';
+import { ToastProvider } from '@/providers/ToastProvider';
 
 export const metadata: Metadata = {
-  title: 'HYVORA EduERP - SaaS Educational Platform',
-  description: 'Enterprise grade educational management resource planning system.',
-  icons: {
-    icon: [
-      { url: '/favicon.ico' },
-      { url: '/icon.png', type: 'image/png' },
-    ],
-    apple: [
-      { url: '/apple-touch-icon.png' },
-    ],
-  },
+  title: 'ScholarB — 1-on-1 Online Tutoring & Academic Management',
+  description:
+    'Empowering Middle & High School students to excel in every subject with personalized 1-on-1 online tutoring.',
 };
 
 export default function RootLayout({
@@ -27,8 +19,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="h-full">
-      <body className="min-h-full bg-background text-foreground antialiased flex flex-col">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700;900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="font-sans antialiased bg-[#f7f7f7] text-black">
         <QueryProvider>
           <ThemeProvider
             attribute="class"
@@ -39,9 +39,7 @@ export default function RootLayout({
             <TenantProvider>
               <AuthProvider>
                 <BranchProvider>
-                  <ToastProvider>
-                    {children}
-                  </ToastProvider>
+                  <ToastProvider>{children}</ToastProvider>
                 </BranchProvider>
               </AuthProvider>
             </TenantProvider>

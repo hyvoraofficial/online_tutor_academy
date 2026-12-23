@@ -65,8 +65,45 @@ export class AuthService {
     });
 
     // 2. Username login support (non-email identifiers strictly scoped to the requested academy)
+    // 2.0 Explicit local-demo-only username aliases (NEVER active in APP_MODE=production).
+    //     Maps simple presentation usernames to existing DB records; still executes full
+    //     DB lookup, active-status check, bcrypt password verification, role check & JWT issuance.
+    if (!user && !isEmailInput && !isPlatformContext && process.env.APP_MODE === 'demo' && process.env.NODE_ENV !== 'production') {
+      const DEMO_USERNAME_ALIASES: Record<string, string> = {
+        admin: 'director@scholarb.example',
+        director: 'director@scholarb.example',
+        finance: 'finance@scholarb.example',
+        coordinator: 'coordinator@scholarb.example',
+        tutor: 'suresh.cnc@scholarb.example',
+        tutor1: 'suresh.cnc@scholarb.example',
+        tutor2: 'nisha.music@scholarb.example',
+        tutor3: 'dev.cad@scholarb.example',
+        tutor4: 'anita.tech@scholarb.example',
+        student: 'aarav@student.scholarb.example',
+        student1: 'aarav@student.scholarb.example',
+        student2: 'ananya@student.scholarb.example',
+        student3: 'rohan@student.scholarb.example',
+        student4: 'meera@student.scholarb.example',
+        student5: 'vihaan@student.scholarb.example',
+        student6: 'diya@student.scholarb.example',
+        student7: 'arjun@student.scholarb.example',
+        student8: 'kavya@student.scholarb.example',
+      };
+      const mappedEmail = DEMO_USERNAME_ALIASES[searchIdentifier];
+      if (mappedEmail) {
+        user = await this.prisma.user.findFirst({
+          where: {
+            academyId,
+            email: { equals: mappedEmail, mode: 'insensitive' },
+            deletedAt: null,
+          },
+          include: activeUserRolesInclude,
+        });
+      }
+    }
+
     if (!user && !isEmailInput && !isPlatformContext) {
-      // 2a. Match unique email local-part within this academy (e.g. "hyvora.official" -> "hyvora.official@gmail.com")
+      // 2a. Match unique email local-part within this academy (e.g. "alex.tutor" -> "alex.tutor@scholarb.com")
       const localPartMatches = await this.prisma.user.findMany({
         where: {
           academyId,
@@ -194,25 +231,36 @@ export class AuthService {
       );
     }
 
-    const activeRoles = user.userRoles
+    if (isPlatformContext) {
+      throw new ForbiddenException(
+        'Platform login context is disabled in ScholarB Academy.',
+      );
+    }
+
+    const activeRoles = (user.userRoles
       .map((ur: any) => ur.role?.code?.toUpperCase())
-      .filter(Boolean) as string[];
+      .filter(Boolean) as string[]).filter(
+      (code) => code !== 'SUPER_ADMIN' && code !== 'PARENT',
+    );
 
     if (activeRoles.length === 0) {
       throw new ForbiddenException(
-        'Account has no active assigned roles. Please contact your administrator.',
+        'Account has no active authorized portal role. Standalone Parent portal access has been retired.',
       );
     }
 
-    // Platform context login is strictly limited to SUPER_ADMIN accounts
-    if (isPlatformContext && !activeRoles.includes('SUPER_ADMIN')) {
-      throw new UnauthorizedException(
-        'Invalid login email address or password.',
-      );
-    }
-
-    // Determine target role strictly from user's actual assigned DB roles
+    // Exactly THREE primary portals in ScholarB Academy: ACADEMY_ADMIN, TEACHER, STUDENT.
     const requestedRole = dto.role ? dto.role.toUpperCase() : null;
+    if (requestedRole === 'SUPER_ADMIN') {
+      throw new ForbiddenException(
+        'Super Admin portal is disabled in ScholarB Academy.',
+      );
+    }
+    if (requestedRole === 'PARENT') {
+      throw new ForbiddenException(
+        'Standalone Parent portal access has been retired. Please use the Student portal or contact ScholarB Academy administration.',
+      );
+    }
     if (requestedRole && !activeRoles.includes(requestedRole)) {
       throw new ForbiddenException(
         `User is not authorized for role "${requestedRole}".`,
@@ -457,10 +505,14 @@ export class AuthService {
   }
 
   async verifyEmail(academyId: string, token: string) {
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
     const user = await this.prisma.user.findFirst({
       where: {
         academyId,
-        verificationToken: token,
+        verificationToken: hashedToken,
         deletedAt: null,
         status: 'active',
       },

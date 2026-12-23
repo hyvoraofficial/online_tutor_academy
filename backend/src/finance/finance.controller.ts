@@ -176,6 +176,7 @@ export class FinanceController {
     const data = await this.financeService.initializeTransaction(
       req.tenant.id,
       dto,
+      req.user,
     );
     return {
       success: true,
@@ -197,10 +198,9 @@ export class FinanceController {
     @Headers('x-razorpay-signature') signature: string,
     @Body() rawBody: any,
   ) {
-    // Signature parsing is forwarded to verify service
     const data = await this.financeService.verifyWebhook(
       req.tenant.id,
-      signature || 'test-signature-bypass',
+      signature,
       rawBody,
       rawBody as RazorpayWebhookDto,
     );

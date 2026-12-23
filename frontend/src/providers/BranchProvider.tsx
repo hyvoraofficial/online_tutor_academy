@@ -36,7 +36,7 @@ export function BranchProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return;
     const token = getAuthToken();
     const role = sessionStorage.getItem('auth-role') || localStorage.getItem('auth-role');
-    if (!token || (role && role !== 'ACADEMY_ADMIN' && role !== 'SUPER_ADMIN')) {
+    if (!token || (role && role !== 'ACADEMY_ADMIN')) {
       setBranches([]);
       return;
     }

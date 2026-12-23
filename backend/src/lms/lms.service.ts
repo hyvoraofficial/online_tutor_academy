@@ -412,7 +412,7 @@ stream
 BT
 /F1 20 Tf
 50 720 Td
-(HYVORA EduERP - Study Material) Tj
+(ScholarB Academy - Study Material) Tj
 /F1 14 Tf
 0 -30 Td
 (Title: ${cleanTitle}) Tj

@@ -1,5 +1,8 @@
 import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class StorageService {
@@ -7,9 +10,53 @@ export class StorageService {
   private supabaseClient: SupabaseClient | null = null;
   private supabaseBaseUrl: string | null = null;
   private readonly verifiedBuckets = new Set<string>();
+  private readonly localRoot = path.resolve(
+    process.env.LOCAL_STORAGE_ROOT || path.join(process.cwd(), 'storage_local'),
+  );
+  private readonly localSigningKey =
+    process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 
   constructor() {
     this.initSupabaseClient();
+    if (this.isLocalFallbackAllowed()) {
+      fs.mkdirSync(this.localRoot, { recursive: true });
+      this.logger.log(`Local persistent storage fallback active at: ${this.localRoot} (non-production mode)`);
+    }
+  }
+
+  public isLocalFallbackAllowed(): boolean {
+    return !this.supabaseClient && process.env.APP_MODE !== 'production';
+  }
+
+  public isLocalMode(): boolean {
+    return this.isLocalFallbackAllowed();
+  }
+
+  private resolveLocalPath(bucket: string, storagePath: string): string {
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
+    const full = path.resolve(this.localRoot, bucket, cleanPath);
+    if (!full.startsWith(this.localRoot + path.sep)) {
+      throw new Error('Path traversal blocked on local storage.');
+    }
+    return full;
+  }
+
+  public signLocalToken(bucket: string, storagePath: string, expiresAtMs: number): string {
+    const payload = `${bucket}|${this.sanitizeStoragePath(bucket, storagePath)}|${expiresAtMs}`;
+    return crypto.createHmac('sha256', this.localSigningKey).update(payload).digest('hex');
+  }
+
+  public verifyLocalToken(bucket: string, storagePath: string, expiresAtMs: number, token: string): boolean {
+    if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs) return false;
+    const expected = this.signLocalToken(bucket, storagePath, expiresAtMs);
+    if (expected.length !== (token || '').length) return false;
+    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(token));
+  }
+
+  public readLocalFile(bucket: string, storagePath: string): Buffer | null {
+    const full = this.resolveLocalPath(bucket, storagePath);
+    if (!fs.existsSync(full)) return null;
+    return fs.readFileSync(full);
   }
 
   private initSupabaseClient() {
@@ -115,10 +162,17 @@ export class StorageService {
     fileBuffer: Buffer,
     contentType: string,
   ): Promise<{ path: string; fullPath: string }> {
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
+
+    if (this.isLocalFallbackAllowed()) {
+      const full = this.resolveLocalPath(bucket, cleanPath);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, fileBuffer);
+      return { path: cleanPath, fullPath: `${bucket}/${cleanPath}` };
+    }
+
     const client = this.requireClient();
     await this.ensureBucket(bucket, false);
-
-    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
 
     const { data, error } = await client.storage
       .from(bucket)
@@ -187,11 +241,20 @@ export class StorageService {
     storagePath: string,
     expiresInSeconds: number = 3600,
   ): Promise<string | null> {
+    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
+
+    if (this.isLocalFallbackAllowed()) {
+      const full = this.resolveLocalPath(bucket, cleanPath);
+      if (!fs.existsSync(full)) return null;
+      const exp = Date.now() + expiresInSeconds * 1000;
+      const tok = this.signLocalToken(bucket, cleanPath, exp);
+      const base = (process.env.API_PUBLIC_URL || `http://127.0.0.1:${process.env.PORT || 3002}`).replace(/\/+$/, '');
+      return `${base}/api/v1/media/local-file?bucket=${encodeURIComponent(bucket)}&path=${encodeURIComponent(cleanPath)}&exp=${exp}&sig=${tok}`;
+    }
+
     if (!this.supabaseClient) {
       return null;
     }
-
-    const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
 
     try {
       const { data, error } = await this.supabaseClient.storage
@@ -219,8 +282,13 @@ export class StorageService {
    * Delete object from Supabase Storage
    */
   async deleteFile(bucket: string, storagePath: string): Promise<boolean> {
-    if (!this.supabaseClient) return false;
     const cleanPath = this.sanitizeStoragePath(bucket, storagePath);
+    if (this.isLocalFallbackAllowed()) {
+      const full = this.resolveLocalPath(bucket, cleanPath);
+      if (fs.existsSync(full)) fs.unlinkSync(full);
+      return true;
+    }
+    if (!this.supabaseClient) return false;
 
     try {
       const { error } = await this.supabaseClient.storage

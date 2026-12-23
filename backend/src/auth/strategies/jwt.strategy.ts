@@ -25,7 +25,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
-        (req) => extractCookieToken(req, 'hyvora_access_token'),
+        (req) => extractCookieToken(req, 'scholarb_access_token'),
       ]),
       ignoreExpiration: false,
       secretOrKey: configService.getOrThrow<string>('jwt.secret'),
@@ -74,16 +74,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
     }
 
-    const activeRoleCodes = user.userRoles
+    const activeRoleCodes = (user.userRoles
       .map((ur) => ur.role?.code?.toUpperCase())
-      .filter(Boolean) as string[];
+      .filter(Boolean) as string[]).filter(
+      (code) => code !== 'SUPER_ADMIN' && code !== 'PARENT',
+    );
 
     if (activeRoleCodes.length === 0) {
-      throw new UnauthorizedException('Account has no active assigned roles.');
+      throw new UnauthorizedException('Account has no active authorized portal roles.');
     }
 
-    // Verify requested role in token is still actively assigned to this user in DB
+    // Explicitly block SUPER_ADMIN and retired standalone PARENT token usage in ScholarB Academy
     const tokenRole = payload.role?.toUpperCase();
+    if (tokenRole === 'SUPER_ADMIN') {
+      throw new UnauthorizedException('Super Admin role is disabled in this deployment.');
+    }
+    if (tokenRole === 'PARENT') {
+      throw new UnauthorizedException('Standalone Parent portal sessions have been retired.');
+    }
     const effectiveRole =
       tokenRole && activeRoleCodes.includes(tokenRole)
         ? tokenRole

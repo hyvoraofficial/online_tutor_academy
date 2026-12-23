@@ -68,10 +68,9 @@ export class EmailService {
     html: string,
   ): Promise<void> {
     this.logger.log(
-      `[Resend Email Provider] Sending welcome email to ${to} (Subject: ${subject})`,
+      `[Resend Email Provider] Simulated email queued to ${to} (Subject: ${subject})`,
     );
-    // Simulated Resend SDK call:
-    // await this.resendClient.emails.send({ from: 'no-reply@hyvora.com', to, subject, html })
+    // Configure RESEND_API_KEY & EMAIL_FROM for real delivery.
   }
 
   private async sendViaAwsSes(
@@ -80,10 +79,9 @@ export class EmailService {
     html: string,
   ): Promise<void> {
     this.logger.log(
-      `[AWS SES Email Provider] Sending welcome email to ${to} (Subject: ${subject})`,
+      `[AWS SES Email Provider] Simulated email queued to ${to} (Subject: ${subject})`,
     );
-    // Simulated AWS SES SDK call:
-    // await this.sesClient.send(new SendEmailCommand({ ... }))
+    // Configure AWS SES credentials & EMAIL_FROM for real delivery.
   }
 
   private async sendViaSmtp(
@@ -92,9 +90,8 @@ export class EmailService {
     html: string,
   ): Promise<void> {
     this.logger.log(
-      `[SMTP Email Provider] Sending welcome email to ${to} (Subject: ${subject})`,
+      `[SMTP Email Provider] Simulated email queued to ${to} (Subject: ${subject})`,
     );
-    // Simulated SMTP Nodemailer call:
-    // await this.transporter.sendMail({ from: 'no-reply@hyvora.com', to, subject, html })
+    // Configure SMTP_HOST/SMTP_USER/SMTP_PASS & EMAIL_FROM for real delivery.
   }
 }

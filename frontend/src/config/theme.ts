@@ -2,21 +2,21 @@ export interface ThemeBranding {
   name: string;
   logoUrl?: string;
   faviconUrl?: string;
-  primaryColor: string; // HEX
-  secondaryColor: string; // HEX
+  primaryColor: string;
+  primaryHoverColor: string;
+  secondaryColor: string;
   darkTheme: boolean;
 }
 
+// EXACT live theme tokens extracted from https://scholarb.com/
 export const PLATFORM_BRANDING: ThemeBranding = {
-  name: 'HYVORA',
-  primaryColor: '#4F46E5', // Indigo
-  secondaryColor: '#06B6D4', // Cyan
-  darkTheme: false
+  name: 'ScholarB',
+  primaryColor: '#ff006e',
+  primaryHoverColor: '#e50063',
+  secondaryColor: '#323f44',
+  darkTheme: false,
 };
 
 export const DEFAULT_ACADEMY_BRANDING: ThemeBranding = {
-  name: 'Demo Academy',
-  primaryColor: '#3B82F6', // Blue
-  secondaryColor: '#10B981', // Emerald
-  darkTheme: false
+  ...PLATFORM_BRANDING,
 };

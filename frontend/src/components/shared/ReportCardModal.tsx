@@ -105,7 +105,7 @@ export function ReportCardModal({
                       Center of Academic Excellence • {reportCard.institution.branchName}
                     </p>
                     <p className="text-[11px] text-slate-500 font-medium">
-                      Portal: {reportCard.institution.subdomain}.hyvora.com • Academic Year {reportCard.student.academicYear}
+                      Portal: {reportCard.institution.subdomain}.scholarb.com • Academic Year {reportCard.student.academicYear}
                     </p>
                   </div>
                 </div>
@@ -305,7 +305,7 @@ export function ReportCardModal({
         <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-between rounded-b-3xl print:hidden">
           <span className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            Digitally certified Hyvora EduERP Academic Transcript
+            Digitally certified ScholarB Academy Academic Transcript
           </span>
 
           <div className="flex items-center gap-3">

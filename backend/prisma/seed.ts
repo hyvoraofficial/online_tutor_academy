@@ -1,310 +1,442 @@
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
+import 'dotenv/config';
+import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
-import * as dotenv from 'dotenv';
-import * as path from 'path';
+import { Pool } from 'pg';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
 
-// Load environmental variables
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+const dbUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
+const isRemote =
+  dbUrl?.includes('supabase') || dbUrl?.includes('aws') || dbUrl?.includes('pooler');
 
-const dbUrl = process.env.DATABASE_URL || process.env.DIRECT_URL;
-const isRemote = dbUrl?.includes('supabase') || dbUrl?.includes('aws') || dbUrl?.includes('pooler');
 const pool = new Pool({
   connectionString: dbUrl,
   ssl: isRemote
-    ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+    ? {
+        rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+        ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA } : {}),
+      }
     : undefined,
 });
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
+
+const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+
+const TIMEZONES = ['Asia/Kolkata', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'America/Chicago'];
+const GRADES = ['Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
+const CURRICULA = ['AP', 'IB', 'IGCSE', 'General'];
+const VERIFIED_SUBJECTS = [
+  { code: 'MATH', name: 'Mathematics' },
+  { code: 'PHYS', name: 'Physics & Chemistry' },
+  { code: 'BIOL', name: 'Biology & Life Sciences' },
+  { code: 'COMP', name: 'Coding & Tech (Python/Web)' },
+  { code: 'ENGL', name: 'English & Writing' },
+  { code: 'HIST', name: 'Social Studies & History' },
+  { code: 'TEST', name: 'Test Prep (SAT/ACT)' },
+  { code: 'HELP', name: 'Homework Help' },
+  { code: 'ALG', name: 'Calculus & Algebra' },
+  { code: 'CHEM', name: 'AP Chemistry' },
+  { code: 'SCI', name: 'Middle School Science' },
+  { code: 'GEOM', name: 'Geometry & Trig' },
+];
 
 async function main() {
-  console.log('Production initialization seed started...');
+  console.log('Seeding ScholarB Academy synthetic demonstration environment...');
 
-  const academyId = 'a1111111-1111-1111-1111-111111111111';
-  const roleAdminId = 'e2222222-2222-2222-2222-222222222222';
-  const roleTeacherId = 'e3333333-3333-3333-3333-333333333333';
-  const roleStudentId = 'e4444444-4444-4444-4444-444444444444';
+  const adminPassword =
+    process.env.SEED_ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url');
+  const demoPassword =
+    process.env.SEED_DEMO_PASSWORD || crypto.randomBytes(12).toString('base64url');
 
-  // NOTE: Hyvora Academy is demonstration seed data and is not a production tenant assumption.
-  // 1. Production Academy Setup
+  const [adminHash, demoHash] = await Promise.all([
+    bcrypt.hash(adminPassword, 12),
+    bcrypt.hash(demoPassword, 12),
+  ]);
+
+  // 1. Institution
   const academy = await prisma.academy.upsert({
-    where: { id: academyId },
-    update: {},
+    where: { subdomain: 'scholarb' },
+    update: { name: 'ScholarB Academy (Demo)', domain: 'scholarb.com', status: 'active' },
     create: {
-      id: academyId,
-      name: 'Hyvora Academy',
-      subdomain: 'hyvora',
-      domain: 'hyvora.edu',
+      name: 'ScholarB Academy (Demo)',
+      subdomain: 'scholarb',
+      domain: 'scholarb.com',
       status: 'active',
     },
   });
 
-  // 2. Academy Settings
   await prisma.academySetting.upsert({
-    where: { academyId },
-    update: {},
+    where: { academyId: academy.id },
+    update: {
+      primaryColor: '#ff006e',
+      secondaryColor: '#323f44',
+      timezone: 'UTC',
+      currency: 'USD',
+      appMode: 'demo',
+      supportedCurrencies: ['USD', 'INR', 'GBP'],
+    },
     create: {
-      id: 'a2222222-2222-2222-2222-222222222222',
-      academyId,
-      primaryColor: '#4F46E5',
-      secondaryColor: '#06B6D4',
-      address: '123 Science Park Drive, Tech City, Karnataka, India',
-      phone: '+91-9876543210',
-      email: 'info@hyvora.com',
-      timezone: 'Asia/Kolkata',
-      currency: 'INR',
-      theme: 'system',
+      academyId: academy.id,
+      primaryColor: '#ff006e',
+      secondaryColor: '#323f44',
+      email: 'support@scholarb.com',
+      timezone: 'UTC',
+      currency: 'USD',
+      appMode: 'demo',
+      supportedCurrencies: ['USD', 'INR', 'GBP'],
+      seoSettings: { meta_title: 'ScholarB Academy — Online Tutoring Platform' },
     },
   });
 
-  // 3. System RBAC Roles
-  const roles = [
-    { id: 'e1111111-1111-1111-1111-111111111111', name: 'Super Admin', code: 'SUPER_ADMIN', description: 'Global Super Administrator', isSystem: true, academyId: null },
-    { id: roleAdminId, name: 'Academy Admin', code: 'ACADEMY_ADMIN', description: 'Academy Administrator', isSystem: true, academyId },
-    { id: roleTeacherId, name: 'Teacher', code: 'TEACHER', description: 'Academic staff', isSystem: true, academyId },
-    { id: roleStudentId, name: 'Student', code: 'STUDENT', description: 'Enrolled academic learner', isSystem: true, academyId },
-  ];
-
-  for (const r of roles) {
-    await prisma.role.upsert({
-      where: { id: r.id },
-      update: {},
-      create: {
-        id: r.id,
-        name: r.name,
-        code: r.code,
-        description: r.description,
-        isSystem: r.isSystem,
-        academyId: r.academyId,
-      },
+  // 2. Core 4 Portal Roles (no active SUPER_ADMIN) + Internal Admin Permission Groups
+  const ensureRole = async (code: string, name: string, description: string, isSystem = false) => {
+    const existing = await prisma.role.findFirst({ where: { academyId: academy.id, code } });
+    if (existing) return existing;
+    return prisma.role.create({
+      data: { academyId: academy.id, code, name, description, isSystem },
     });
+  };
+
+  const adminRole = await ensureRole('ACADEMY_ADMIN', 'Director / Administrator', 'Full ScholarB institution authority', true);
+  const tutorRole = await ensureRole('TEACHER', 'Tutor', 'Tutor portal access', true);
+  const studentRole = await ensureRole('STUDENT', 'Student', 'Student portal access', true);
+  const parentRole = await ensureRole('PARENT', 'Parent / Guardian', 'Parent portal access', true);
+
+  // Internal Admin Permission Groups (inside single Admin portal)
+  for (const [code, label] of [
+    ['ADMIN_ADMISSIONS', 'Admissions & Sales Team'],
+    ['ADMIN_ACADEMIC', 'Academic Coordinator'],
+    ['ADMIN_OPERATIONS', 'Operations Manager'],
+    ['ADMIN_FINANCE', 'Finance & Accounts'],
+    ['ADMIN_SUPPORT', 'Customer Support'],
+    ['ADMIN_HR', 'Human Resources'],
+  ]) {
+    await ensureRole(code, label, `Internal ScholarB Admin permission group: ${label}`, false);
   }
 
-  // 4. System Permissions Catalog
-  const permissions = [
-    { id: 'f0111111-1111-1111-1111-111111111111', name: 'Create Users', code: 'users:create', description: 'Create user accounts', resource: 'users', action: 'create' },
-    { id: 'f0222222-2222-2222-2222-222222222222', name: 'Read Users', code: 'users:read', description: 'View user accounts', resource: 'users', action: 'read' },
-    { id: 'f0333333-3333-3333-3333-333333333333', name: 'Update Users', code: 'users:update', description: 'Edit user accounts', resource: 'users', action: 'update' },
-    { id: 'f0444444-4444-4444-4444-444444444444', name: 'Delete Users', code: 'users:delete', description: 'Soft delete user accounts', resource: 'users', action: 'delete' },
-    { id: 'f0555555-5555-5555-5555-555555555555', name: 'Read Students', code: 'students:read', description: 'View student profiles', resource: 'students', action: 'read' },
-    { id: 'f0666666-6666-6666-6666-666666666666', name: 'Edit Students', code: 'students:update', description: 'Update student profiles', resource: 'students', action: 'update' },
-    { id: 'f0777777-7777-7777-7777-777755555555', name: 'Mark Attendance', code: 'attendance:create', description: 'Record batch attendance', resource: 'attendance', action: 'create' },
-    { id: 'f0888888-8888-8888-8888-888855555555', name: 'Read Attendance', code: 'attendance:read', description: 'View attendance sheets', resource: 'attendance', action: 'read' },
-    { id: 'f0999999-9999-9999-9999-999955555555', name: 'Manage Fees', code: 'fees:manage', description: 'Configure fee categories and allocations', resource: 'fees', action: 'manage' },
-    { id: 'f1010101-1010-1010-1010-101055555555', name: 'Process Payments', code: 'payments:create', description: 'Log student fees transactions', resource: 'payments', action: 'create' },
-    { id: 'f1111112-1112-1112-1112-111255555555', name: 'Manage Assignments', code: 'assignments:manage', description: 'Configure homework assignments', resource: 'assignments', action: 'manage' },
-    { id: 'f1212122-1212-1212-1212-121255555555', name: 'Grade Submissions', code: 'submissions:grade', description: 'Grade student assignment entries', resource: 'submissions', action: 'grade' },
-    { id: 'f1313133-1313-1313-1313-131355555555', name: 'Create Branches', code: 'branches:create', description: 'Create new branches', resource: 'branches', action: 'create' },
-    { id: 'f1414144-1414-1414-1414-141455555555', name: 'Read Branches', code: 'branches:read', description: 'Read branch profiles', resource: 'branches', action: 'read' },
-    { id: 'f1515155-1515-1515-1515-151555555555', name: 'Update Branches', code: 'branches:update', description: 'Edit branch profiles', resource: 'branches', action: 'update' },
-    { id: 'f1616166-1616-1616-1616-161655555555', name: 'Delete Branches', code: 'branches:delete', description: 'Soft delete branches', resource: 'branches', action: 'delete' },
-  ];
-
-  for (const p of permissions) {
-    await prisma.permission.upsert({
-      where: { id: p.id },
-      update: {},
-      create: {
-        id: p.id,
-        name: p.name,
-        code: p.code,
-        description: p.description,
-        resource: p.resource,
-        action: p.action,
+  // 3. Default Virtual Branch, Course & Batch (keeps existing FK constraints clean)
+  const branch =
+    (await prisma.branch.findFirst({ where: { academyId: academy.id, code: 'ONLINE-HQ' } })) ||
+    (await prisma.branch.create({
+      data: {
+        academyId: academy.id,
+        name: 'ScholarB Online',
+        code: 'ONLINE-HQ',
+        email: 'support@scholarb.com',
+        address: 'Online Virtual Campus',
+        city: 'Online',
+        state: 'Global',
+        pincode: '000000',
+        contactNumber: '+1-000-000-0000',
+        status: 'active',
       },
-    });
+    }));
+
+  const course =
+    (await prisma.course.findFirst({ where: { branchId: branch.id, code: 'G6-12' } })) ||
+    (await prisma.course.create({
+      data: {
+        academyId: academy.id,
+        branchId: branch.id,
+        name: 'Grades 6–12 Personalized Tutoring',
+        code: 'G6-12',
+        description: '1-on-1 live online tutoring across core subjects and exam prep.',
+      },
+    }));
+
+  const batch =
+    (await prisma.batch.findFirst({ where: { branchId: branch.id, name: '1-on-1 Tutoring Cohort' } })) ||
+    (await prisma.batch.create({
+      data: {
+        academyId: academy.id,
+        branchId: branch.id,
+        courseId: course.id,
+        name: '1-on-1 Tutoring Cohort',
+        code: 'SB-1ON1',
+        startDate: new Date('2026-01-01'),
+        endDate: new Date('2027-12-31'),
+        capacity: 2000,
+      },
+    }));
+
+  // 4. Verified Subject Catalogue
+  const subjects: any[] = [];
+  for (const s of VERIFIED_SUBJECTS) {
+    const row =
+      (await prisma.subject.findFirst({ where: { courseId: course.id, code: s.code } })) ||
+      (await prisma.subject.create({
+        data: { academyId: academy.id, courseId: course.id, code: s.code, name: s.name },
+      }));
+    subjects.push(row);
   }
 
-  // 5. Map Permissions to Admin Role
-  for (const p of permissions) {
-    await prisma.rolePermission.upsert({
-      where: {
-        uq_role_permission: {
-          roleId: roleAdminId,
-          permissionId: p.id,
-        },
-      },
-      update: {},
-      create: {
-        academyId,
-        roleId: roleAdminId,
-        permissionId: p.id,
-      },
-    });
-  }
-
-  // 6. Map Permissions to Teacher Role
-  const teacherPermIds = [
-    'f0222222-2222-2222-2222-222222222222',
-    'f0555555-5555-5555-5555-555555555555',
-    'f0777777-7777-7777-7777-777755555555',
-    'f0888888-8888-8888-8888-888855555555',
-    'f1111112-1112-1112-1112-111255555555',
-    'f1212122-1212-1212-1212-121255555555',
-  ];
-
-  for (const pid of teacherPermIds) {
-    await prisma.rolePermission.upsert({
-      where: {
-        uq_role_permission: {
-          roleId: roleTeacherId,
-          permissionId: pid,
-        },
-      },
-      update: {},
-      create: {
-        academyId,
-        roleId: roleTeacherId,
-        permissionId: pid,
-      },
-    });
-  }
-
-  // 7. Primary Admin Account Creation
-  const isProd = process.env.NODE_ENV === 'production';
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || (isProd ? '' : 'admin');
-  if (!adminPassword) {
-    throw new Error('SEED_ADMIN_PASSWORD must be set when running seed in production.');
-  }
-  const hashedPassword = await bcrypt.hash(adminPassword, 12);
-  const adminUserId = '11111111-1111-1111-1111-111111111111';
-
-  await prisma.user.upsert({
-    where: { id: adminUserId },
-    update: {},
+  // 5. Primary Admin Account (with UserRole properly assigned!)
+  const adminUser = await prisma.user.upsert({
+    where: { uq_users_academy_email: { academyId: academy.id, email: 'director@scholarb.demo' } },
+    update: { passwordHash: adminHash, status: 'active' },
     create: {
-      id: adminUserId,
-      academyId,
-      email: 'admin@hyvora.com',
-      passwordHash: hashedPassword,
-      firstName: 'Hyvora',
-      lastName: 'Admin',
-      phone: '+91-9876543210',
+      academyId: academy.id,
+      email: 'director@scholarb.demo',
+      passwordHash: adminHash,
+      firstName: 'ScholarB',
+      lastName: 'Director',
+      timezone: 'Asia/Kolkata',
       status: 'active',
       isEmailVerified: true,
       isDefaultPassword: false,
     },
   });
+  await prisma.userRole.upsert({
+    where: { uq_user_roles_mapping: { userId: adminUser.id, roleId: adminRole.id } } as any,
+    update: { deletedAt: null },
+    create: { academyId: academy.id, userId: adminUser.id, roleId: adminRole.id },
+  }).catch(async () => {
+    const ex = await prisma.userRole.findFirst({ where: { userId: adminUser.id, roleId: adminRole.id } });
+    if (!ex) await prisma.userRole.create({ data: { academyId: academy.id, userId: adminUser.id, roleId: adminRole.id } });
+  });
 
-  // 8. Seed Demo Teachers for Roster (non-production only)
-  if (isProd) {
-    console.log('Skipping demo teacher seed in production mode.');
-    return;
-  }
-
-  const demoTeacherPassword = process.env.SEED_DEMO_PASSWORD || 'Teacher123!';
-  const demoTeachers = [
-    {
-      id: '21111111-1111-1111-1111-111111111111',
-      userId: '22222222-2222-2222-2222-222222222222',
-      email: 'ramesh@hyvora.com',
-      firstName: 'Ramesh',
-      lastName: 'Kumar',
-      phone: '+91-9999999902',
-      employeeNumber: 'EMP-HYV-101',
-      designation: 'Senior Faculty',
-      qualification: 'M.Sc. Mathematics, B.Ed.',
-    },
-    {
-      id: '21111111-1111-1111-1111-222222222222',
-      userId: '33333333-3333-3333-3333-333333333333',
-      email: 'ananya@hyvora.com',
-      firstName: 'Ananya',
-      lastName: 'Roy',
-      phone: '+91-9999999903',
-      employeeNumber: 'EMP-HYV-102',
-      designation: 'Head of Science',
-      qualification: 'Ph.D. Chemistry, M.Sc.',
-    },
-    {
-      id: '21111111-1111-1111-1111-333333333333',
-      userId: '44444444-4444-4444-4444-444444444444',
-      email: 'vikram@hyvora.com',
-      firstName: 'Vikram',
-      lastName: 'Malhotra',
-      phone: '+91-9999999904',
-      employeeNumber: 'EMP-HYV-103',
-      designation: 'Lead CS Instructor',
-      qualification: 'M.Tech Computer Science',
-    },
-  ];
-
-  for (const t of demoTeachers) {
-    const tPass = await bcrypt.hash(demoTeacherPassword, 12);
-    const u = await prisma.user.upsert({
-      where: { id: t.userId },
-      update: {
-        email: t.email,
-        firstName: t.firstName,
-        lastName: t.lastName,
-        phone: t.phone,
-        status: 'active',
-        deletedAt: null,
-      },
+  // 6. Seed 30 Fictional Tutors (tutor1@scholarb.demo .. tutor30@scholarb.demo)
+  const tutors: any[] = [];
+  for (let i = 1; i <= 30; i++) {
+    const email = `tutor${i}@scholarb.demo`;
+    const tz = TIMEZONES[i % TIMEZONES.length];
+    const user = await prisma.user.upsert({
+      where: { uq_users_academy_email: { academyId: academy.id, email } },
+      update: {},
       create: {
-        id: t.userId,
-        academyId,
-        email: t.email,
-        passwordHash: tPass,
-        firstName: t.firstName,
-        lastName: t.lastName,
-        phone: t.phone,
+        academyId: academy.id,
+        email,
+        passwordHash: demoHash,
+        firstName: `Tutor`,
+        lastName: `Demo ${i}`,
+        timezone: tz,
         status: 'active',
         isEmailVerified: true,
         isDefaultPassword: false,
       },
     });
+    const exRole = await prisma.userRole.findFirst({ where: { userId: user.id, roleId: tutorRole.id } });
+    if (!exRole) await prisma.userRole.create({ data: { academyId: academy.id, userId: user.id, roleId: tutorRole.id } });
 
-    await prisma.userRole.upsert({
-      where: { uq_user_role: { userId: u.id, roleId: roleTeacherId } },
-      update: { deletedAt: null },
+    const teacher =
+      (await prisma.teacher.findFirst({ where: { academyId: academy.id, employeeNumber: `SB-TUT-${String(i).padStart(3, '0')}` } })) ||
+      (await prisma.teacher.create({
+        data: {
+          academyId: academy.id,
+          branchId: branch.id,
+          userId: user.id,
+          employeeNumber: `SB-TUT-${String(i).padStart(3, '0')}`,
+          designation: '1-on-1 Subject Specialist',
+          timezone: tz,
+          verificationStatus: i <= 25 ? 'verified' : 'in_review',
+          onboardingStatus: 'active',
+        },
+      }));
+    await prisma.tutorProfile.upsert({
+      where: { teacherId: teacher.id },
+      update: {},
       create: {
-        academyId,
-        userId: u.id,
-        roleId: roleTeacherId,
+        academyId: academy.id,
+        teacherId: teacher.id,
+        bio: `Fictional demonstration tutor specializing in ${subjects[i % subjects.length].name}.`,
+        experienceYears: 3 + (i % 8),
+        languages: ['English'],
+        curricula: [CURRICULA[i % CURRICULA.length]],
+        gradeLevels: [GRADES[i % GRADES.length], GRADES[(i + 1) % GRADES.length]],
+        timezone: tz,
+        backgroundVerified: i <= 25,
+        assessmentPassed: i <= 25,
+        mockDemoPassed: i <= 25,
+      },
+    });
+    const subj = subjects[i % subjects.length];
+    await prisma.tutorExpertise.upsert({
+      where: {
+        uq_tutor_expertise: { teacherId: teacher.id, subjectId: subj.id, gradeLevel: 'all', curriculum: 'general' },
+      },
+      update: {},
+      create: { academyId: academy.id, teacherId: teacher.id, subjectId: subj.id, gradeLevel: 'all', curriculum: 'general' },
+    });
+    const existingRate = await prisma.tutorRate.findFirst({ where: { academyId: academy.id, teacherId: teacher.id } });
+    if (!existingRate) {
+      await prisma.tutorRate.create({
+        data: {
+          academyId: academy.id,
+          teacherId: teacher.id,
+          subjectId: subj.id,
+          sessionType: 'regular',
+          rateModel: 'hourly',
+          rateMinor: BigInt(1500 + (i % 5) * 300), // Synthetic demo rates only
+          currency: 'USD',
+          effectiveFrom: new Date('2026-01-01'),
+        },
+      });
+    }
+    tutors.push(teacher);
+  }
+
+  // 7. Seed Hourly Tutoring Packages (Synthetic placeholder pricing — NOT real ScholarB prices)
+  const pkgTemplates = [
+    { code: 'DEMO-10H', name: '10-Hour Starter Package (Demo)', mins: 600, usd: 25000n, inr: 2000000n },
+    { code: 'DEMO-20H', name: '20-Hour Growth Package (Demo)', mins: 1200, usd: 46000n, inr: 3600000n },
+    { code: 'DEMO-MONTHLY', name: 'Monthly 8-Session Plan (Demo)', mins: 480, usd: 19900n, inr: 1590000n },
+  ];
+  const packages: any[] = [];
+  for (const pt of pkgTemplates) {
+    const pkg =
+      (await prisma.tutoringPackage.findFirst({ where: { academyId: academy.id, code: pt.code } })) ||
+      (await prisma.tutoringPackage.create({
+        data: {
+          academyId: academy.id,
+          code: pt.code,
+          name: pt.name,
+          includedMinutes: pt.mins,
+          validityDays: 90,
+          prices: {
+            create: [
+              { currency: 'USD', amountMinor: pt.usd, isDefault: true },
+              { currency: 'INR', amountMinor: pt.inr, isDefault: false },
+            ],
+          },
+        },
+      }));
+    packages.push(pkg);
+  }
+
+  // 8. Seed 150 Fictional Students + Linked Parents
+  const students: any[] = [];
+  for (let i = 1; i <= 150; i++) {
+    const sEmail = `student${i}@scholarb.demo`;
+    const tz = TIMEZONES[i % TIMEZONES.length];
+    const pEmail = `parent${Math.ceil(i / 1.25)}@scholarb.demo`;
+
+    const sUser = await prisma.user.upsert({
+      where: { uq_users_academy_email: { academyId: academy.id, email: sEmail } },
+      update: {},
+      create: {
+        academyId: academy.id,
+        email: sEmail,
+        passwordHash: demoHash,
+        firstName: 'Student',
+        lastName: `Demo ${i}`,
+        timezone: tz,
+        status: 'active',
+        isEmailVerified: true,
+        isDefaultPassword: false,
+      },
+    });
+    const exSRole = await prisma.userRole.findFirst({ where: { userId: sUser.id, roleId: studentRole.id } });
+    if (!exSRole) await prisma.userRole.create({ data: { academyId: academy.id, userId: sUser.id, roleId: studentRole.id } });
+
+    const student =
+      (await prisma.student.findFirst({ where: { academyId: academy.id, admissionNumber: `SB-2026-${String(i).padStart(4, '0')}` } })) ||
+      (await prisma.student.create({
+        data: {
+          academyId: academy.id,
+          branchId: branch.id,
+          userId: sUser.id,
+          courseId: course.id,
+          batchId: batch.id,
+          admissionNumber: `SB-2026-${String(i).padStart(4, '0')}`,
+          dateOfBirth: new Date(2010 + (i % 5), i % 12, 1 + (i % 27)),
+          parentName: `Parent Demo ${Math.ceil(i / 1.25)}`,
+          parentPhone: `+1-555-010-${String(i).padStart(4, '0')}`,
+          parentEmail: pEmail,
+          grade: GRADES[i % GRADES.length],
+          curriculum: CURRICULA[i % CURRICULA.length],
+          timezone: tz,
+          minorConsentStatus: 'granted_demo',
+          studentStatus: 'active',
+        },
+      }));
+
+    // Link Parent (supports siblings sharing one parent profile)
+    const pUser = await prisma.user.upsert({
+      where: { uq_users_academy_email: { academyId: academy.id, email: pEmail } },
+      update: {},
+      create: {
+        academyId: academy.id,
+        email: pEmail,
+        passwordHash: demoHash,
+        firstName: 'Parent',
+        lastName: `Demo ${Math.ceil(i / 1.25)}`,
+        timezone: tz,
+        status: 'active',
+        isEmailVerified: true,
+        isDefaultPassword: false,
+      },
+    });
+    const exPRole = await prisma.userRole.findFirst({ where: { userId: pUser.id, roleId: parentRole.id } });
+    if (!exPRole) await prisma.userRole.create({ data: { academyId: academy.id, userId: pUser.id, roleId: parentRole.id } });
+
+    const parent =
+      (await prisma.parentProfile.findFirst({ where: { academyId: academy.id, email: pEmail } })) ||
+      (await prisma.parentProfile.create({
+        data: {
+          academyId: academy.id,
+          userId: pUser.id,
+          fullName: `Parent Demo ${Math.ceil(i / 1.25)}`,
+          email: pEmail,
+          timezone: tz,
+        },
+      }));
+
+    await prisma.parentStudentLink.upsert({
+      where: { uq_parent_student_link: { parentProfileId: parent.id, studentId: student.id } },
+      update: {},
+      create: {
+        academyId: academy.id,
+        parentProfileId: parent.id,
+        studentId: student.id,
+        isPrimary: true,
+        isVerified: true,
+        verifiedAt: new Date(),
+        status: 'active',
       },
     });
 
-    const existingTeacher = await prisma.teacher.findFirst({
-      where: { userId: u.id },
-    });
+    students.push(student);
+  }
 
-    if (existingTeacher) {
-      await prisma.teacher.update({
-        where: { id: existingTeacher.id },
-        data: {
-          employeeNumber: t.employeeNumber,
-          designation: t.designation,
-          qualification: t.qualification,
-          status: 'active',
-          deletedAt: null,
-        },
-      });
-    } else {
-      await prisma.teacher.create({
-        data: {
-          id: t.id,
-          academyId,
-          userId: u.id,
-          employeeNumber: t.employeeNumber,
-          designation: t.designation,
-          qualification: t.qualification,
-          status: 'active',
-        },
+  // 9. Sample Lead Sources, Automation Rules & Support Tickets
+  for (const [code, name] of [['website', 'ScholarB Website'], ['referral', 'Parent Referral'], ['social', 'Social Campaign']]) {
+    await prisma.leadSource.upsert({
+      where: { uq_lead_sources_academy_code: { academyId: academy.id, code } },
+      update: {},
+      create: { academyId: academy.id, code, name },
+    });
+  }
+
+  for (const [name, category, triggerType] of [
+    ['Low Tutoring Credit Renewal Alert', 'packages', 'low_credit_packages'],
+    ['Overdue Lead Follow-Up Reminder', 'admissions', 'overdue_follow_ups'],
+    ['Overdue Invoice Payment Reminder', 'finance', 'overdue_invoices'],
+  ]) {
+    const ex = await prisma.automationRule.findFirst({ where: { academyId: academy.id, name } });
+    if (!ex) {
+      await prisma.automationRule.create({
+        data: { academyId: academy.id, name, category, triggerType, actionType: 'create_task', isEnabled: true },
       });
     }
   }
 
-  console.log('Production setup completed. Admin and Demo Teacher accounts initialized.');
+  console.log('====================================================');
+  console.log('ScholarB Academy Demo Seed Complete (SYNTHETIC DATA)');
+  console.log('Institution subdomain: scholarb');
+  console.log(`Students: ${students.length} | Tutors: ${tutors.length} | Packages: ${packages.length}`);
+  console.log('Demo Accounts (do NOT use in production):');
+  console.log(`  Admin:   director@scholarb.demo / ${process.env.SEED_ADMIN_PASSWORD ? '[from env]' : adminPassword}`);
+  console.log(`  Tutor:   tutor1@scholarb.demo   / ${process.env.SEED_DEMO_PASSWORD ? '[from env]' : demoPassword}`);
+  console.log(`  Student: student1@scholarb.demo / ${process.env.SEED_DEMO_PASSWORD ? '[from env]' : demoPassword}`);
+  console.log(`  Parent:  parent1@scholarb.demo  / ${process.env.SEED_DEMO_PASSWORD ? '[from env]' : demoPassword}`);
+  console.log('====================================================');
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch((err) => {
+    console.error('Seed failed:', err);
     process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();
+    await pool.end();
   });

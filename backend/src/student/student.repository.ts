@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 import { AssignBatchDto } from './dto/assign-batch.dto';
@@ -25,7 +26,10 @@ function getStudentPassword(_user: any, _admissionNumber: string): string | null
 
 @Injectable()
 export class StudentRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly walletService: WalletService,
+  ) {}
 
   async findAll(
     academyId: string,
@@ -90,7 +94,6 @@ export class StudentRepository {
               phone: true,
               status: true,
               lastLoginAt: true,
-              initialPassword: true,
             },
           },
           branch: true,
@@ -359,7 +362,6 @@ export class StudentRepository {
           academyId,
           email: dto.email,
           passwordHash,
-          initialPassword: temporaryPassword,
           firstName: dto.firstName,
           lastName: dto.lastName,
           phone: dto.phone || dto.parent.phone,
@@ -404,6 +406,15 @@ export class StudentRepository {
           previousMarksCardId: dto.documents?.previousMarksCardId || null,
         },
       });
+
+      // 4. Atomically provision individual closed-loop INR wallet + ledger account
+      await this.walletService.ensureWalletForStudentTx(
+        tx,
+        academyId,
+        student.id,
+        'INR',
+        user.id,
+      );
 
       return {
         id: student.id,

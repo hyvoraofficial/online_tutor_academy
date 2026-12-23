@@ -28,7 +28,7 @@ export class JitsiVideoProvider implements LiveClassVideoProvider {
   private generateRoomName(academyId: string, classId: string): string {
     const cleanAcademy = academyId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
     const cleanClass = classId.replace(/[^a-zA-Z0-9]/g, '');
-    return `EduERP_${cleanAcademy}_${cleanClass}`;
+    return `ScholarB_${cleanAcademy}_${cleanClass}`;
   }
 
   /**

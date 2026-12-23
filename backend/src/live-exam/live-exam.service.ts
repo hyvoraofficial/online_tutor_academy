@@ -77,7 +77,7 @@ export class LiveExamService {
     courseId?: string,
     subjectId?: string,
   ) {
-    if (user.role === 'SUPER_ADMIN' || user.role === 'ACADEMY_ADMIN') {
+    if (user.role === 'ACADEMY_ADMIN') {
       return true;
     }
 
@@ -2068,7 +2068,7 @@ export class LiveExamService {
     }
 
     const exam = attempt.liveExam;
-    const isTeacherOrAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ACADEMY_ADMIN' || user.role === 'TEACHER';
+    const isTeacherOrAdmin = user.role === 'ACADEMY_ADMIN' || user.role === 'TEACHER';
 
     if (!isTeacherOrAdmin) {
       const student = await this.getStudentProfile(academyId, user.id);

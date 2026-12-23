@@ -11,7 +11,7 @@ import { API_BASE_URL, getAuthHeaders, getApiErrorMessage } from '@/config/api.c
 export default function AdminSettingsPage() {
   const { toast } = useToast();
   const [academyName, setAcademyName] = React.useState('');
-  const [primaryColor, setPrimaryColor] = React.useState('#4f46e5');
+  const [primaryColor, setPrimaryColor] = React.useState('#ff006e');
   const [secondaryColor, setSecondaryColor] = React.useState('#06b6d4');
   const [timezone, setTimezone] = React.useState('UTC');
   const [currency, setCurrency] = React.useState('INR');

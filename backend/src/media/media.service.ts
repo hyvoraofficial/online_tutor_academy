@@ -132,8 +132,7 @@ export class MediaService {
       throw new NotFoundException('Media asset profile not found.');
     }
 
-    const isAdmin =
-      user.role === 'SUPER_ADMIN' || user.role === 'ACADEMY_ADMIN';
+    const isAdmin = user.role === 'ACADEMY_ADMIN';
     const isOwner = media.uploadedBy === user.id;
 
     // Enforce access control on private/restricted files

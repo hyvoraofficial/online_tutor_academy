@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Sidebar } from '@/components/shared/Sidebar';
 import { Navbar } from '@/components/shared/Navbar';
+import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
 import { Breadcrumb } from '@/components/shared/Breadcrumb';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 
@@ -14,7 +15,7 @@ export default function AdminPortalLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   return (
-    <AuthGuard allowedRoles={['ACADEMY_ADMIN', 'SUPER_ADMIN']}>
+    <AuthGuard allowedRoles={['ACADEMY_ADMIN']}>
       <div className="flex h-screen overflow-hidden bg-background">
         {/* Desktop Sidebar - unchanged */}
         <div className="hidden lg:flex shrink-0">
@@ -37,6 +38,7 @@ export default function AdminPortalLayout({
         {/* Main Content Workspace */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           <Navbar onMenuClick={() => setIsMobileMenuOpen(true)} />
+          <AnnouncementBanner />
           <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8 scrollbar-thin">
             <Breadcrumb />
             <div className="max-w-7xl mx-auto w-full">

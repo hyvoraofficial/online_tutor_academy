@@ -76,7 +76,6 @@ export class TeacherService {
           academyId,
           email: dto.email,
           passwordHash: hashedPassword,
-          initialPassword: temporaryPassword,
           firstName: dto.firstName,
           lastName: dto.lastName,
           phone: dto.phone,
@@ -158,7 +157,6 @@ export class TeacherService {
               email: true,
               phone: true,
               status: true,
-              initialPassword: true,
             },
           },
           teacherSubjects: {

@@ -30,6 +30,13 @@ frontend/.env.local
 .env.development.local
 .env.test.local
 .env.production.local
+*.local.json
+*.backup.json
+backend/.demo-credentials.local.json
+backend/.demo-credentials.strong.backup.json
+*.dump
+*.sql.gz
+**/local-storage/
 
 # OS & IDE metadata
 .DS_Store

@@ -1,23 +1,19 @@
-export type UserRole = 'SUPER_ADMIN' | 'ACADEMY_ADMIN' | 'TEACHER' | 'STUDENT';
+// Exactly THREE primary portals for ScholarB Academy — no Super Admin portal and no standalone Parent portal.
+export type UserRole = 'ACADEMY_ADMIN' | 'TEACHER' | 'STUDENT';
 
 export const ROLES: Record<UserRole, { name: string; code: UserRole; landingPath: string }> = {
-  SUPER_ADMIN: {
-    name: 'HYVORA Super Admin',
-    code: 'SUPER_ADMIN',
-    landingPath: '/super-admin',
-  },
   ACADEMY_ADMIN: {
-    name: 'Academy Administrator',
+    name: 'Admin Portal',
     code: 'ACADEMY_ADMIN',
     landingPath: '/admin',
   },
   TEACHER: {
-    name: 'Teacher / Instructor',
+    name: 'Tutor / Instructor Portal',
     code: 'TEACHER',
-    landingPath: '/teacher',
+    landingPath: '/tutor',
   },
   STUDENT: {
-    name: 'Student',
+    name: 'Student Portal',
     code: 'STUDENT',
     landingPath: '/student',
   },

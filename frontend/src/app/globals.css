@@ -1,27 +1,37 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  color-scheme: light;
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --primary-color: #4f46e5;
-  --secondary-color: #06b6d4;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --border: #e2e8f0;
-  --ring: #4f46e5;
-  --radius: 12px;
-}
+  /* EXACT live https://scholarb.com/ Astra + Elementor Theme Tokens */
+  --sb-primary: #ff006e;
+  --sb-primary-hover: #e50063;
+  --sb-primary-deep: #c40055;
+  --sb-primary-soft: #fff0f6;
+  --sb-primary-tint: #ffd6e7;
+  --sb-dark: #323f44;
+  --sb-black: #000000;
+  --sb-muted: rgba(10, 10, 10, 0.58);
+  --sb-bg-main: #efefef;
+  --sb-bg-page: #f7f7f7;
+  --sb-surface: #ffffff;
+  --sb-border: #e5e5e5;
+  --sb-border-strong: #d4d4d4;
+  --sb-text-dark: #000000;
+  --sb-text-muted: #4a5559;
 
-/* Force clean, high-contrast light theme across all portals */
-.dark {
-  color-scheme: light;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --sb-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --sb-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  --sb-shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.35);
+
+  --primary-color: #ff006e;
+  --secondary-color: #323f44;
+  --background: #f7f7f7;
+  --foreground: #000000;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --border: #e2e8f0;
-  --ring: #4f46e5;
+  --card-foreground: #000000;
+  --border: #e5e5e5;
+  --radius: 10px;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -30,43 +40,108 @@
   --color-primary: var(--primary-color);
   --color-secondary: var(--secondary-color);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-border: var(--border);
-  --color-ring: var(--ring);
-  --radius-xl: var(--radius);
+  --font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Map Tailwind teal, indigo, violet & purple scales to ScholarB's live #ff006e / #e50063 palette
+     so every single page, table, modal, badge, and legacy component matches the exact brand theme. */
+  --color-teal-50: #fff0f6;
+  --color-teal-100: #ffe0ee;
+  --color-teal-200: #ffc2dc;
+  --color-teal-300: #ff8fbc;
+  --color-teal-400: #ff4794;
+  --color-teal-500: #ff006e;
+  --color-teal-600: #ff006e;
+  --color-teal-700: #e50063;
+  --color-teal-800: #c40055;
+  --color-teal-900: #8f003f;
+
+  --color-indigo-50: #fff0f6;
+  --color-indigo-100: #ffe0ee;
+  --color-indigo-200: #ffc2dc;
+  --color-indigo-300: #ff8fbc;
+  --color-indigo-400: #ff4794;
+  --color-indigo-500: #ff006e;
+  --color-indigo-600: #ff006e;
+  --color-indigo-700: #e50063;
+  --color-indigo-800: #c40055;
+  --color-indigo-900: #8f003f;
+
+  --color-violet-50: #fff0f6;
+  --color-violet-100: #ffe0ee;
+  --color-violet-200: #ffc2dc;
+  --color-violet-300: #ff8fbc;
+  --color-violet-400: #ff4794;
+  --color-violet-500: #ff006e;
+  --color-violet-600: #ff006e;
+  --color-violet-700: #e50063;
+  --color-violet-800: #c40055;
+  --color-violet-900: #8f003f;
+
+  --color-purple-50: #f4f6f7;
+  --color-purple-100: #e5e9eb;
+  --color-purple-200: #cdd4d8;
+  --color-purple-300: #9daab0;
+  --color-purple-400: #6d7f87;
+  --color-purple-500: #4b5d64;
+  --color-purple-600: #323f44;
+  --color-purple-700: #263135;
+  --color-purple-800: #1b2326;
+  --color-purple-900: #111618;
 }
 
-body {
-  background-color: #f8fafc !important;
-  color: #0f172a !important;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  overflow-x: hidden;
+html, body {
+  background-color: var(--sb-bg-page);
+  color: var(--sb-text-dark);
+  font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Universal high-contrast overrides for subject catalog & table views */
-table th {
-  color: #334155 !important;
-  background-color: #f8fafc !important;
+.sb-gradient-hero {
+  background: linear-gradient(0deg, #000000 0%, rgba(10, 10, 10, 0.5) 60%);
 }
 
-table td {
-  color: #0f172a !important;
+.sb-section-fade-down {
+  background: linear-gradient(180deg, #efefef 0%, #ffffff 100%);
 }
 
-/* Slide in animation for toast */
+.sb-section-fade-up {
+  background: linear-gradient(180deg, #ffffff 0%, #efefef 100%);
+}
+
+.sb-gradient-cta {
+  background-color: #ff006e;
+  color: #ffffff;
+  border-radius: 100px;
+  box-shadow: 0 6px 20px rgba(255, 0, 110, 0.25);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.sb-gradient-cta:hover {
+  background-color: #e50063;
+  box-shadow: 0 8px 26px rgba(229, 0, 99, 0.35);
+}
+
+.sb-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  box-shadow: var(--sb-shadow-sm);
+}
+
+.sb-focus:focus-visible,
+.sb-focus:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 0, 110, 0.18);
+  border-color: #ff006e;
+}
+
 @keyframes slide-in {
-  from {
-    transform: translateY(1rem) scale(0.95);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-slide-in {
-  animation: slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slide-in 0.2s ease-out;
 }

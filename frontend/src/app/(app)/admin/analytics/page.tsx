@@ -193,15 +193,15 @@ export default function AnalyticsPage() {
               <AreaChart data={revenueHistory}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#ff006e" stopOpacity={0.2}/>
+                    <stop offset="95%" stopColor="#ff006e" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" vertical={false} />
                 <XAxis dataKey="name" stroke="#1e293b" tickLine={false} />
                 <YAxis stroke="#1e293b" tickLine={false} />
                 <Tooltip />
-                <Area type="monotone" dataKey="amount" stroke="#4f46e5" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" />
+                <Area type="monotone" dataKey="amount" stroke="#ff006e" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -217,7 +217,7 @@ export default function AnalyticsPage() {
             <div className="relative w-36 h-36 flex items-center justify-center">
               <svg className="w-full h-full transform -rotate-90">
                 <circle cx="72" cy="72" r="64" stroke="#cbd5e1" strokeWidth="8" fill="transparent" />
-                <circle cx="72" cy="72" r="64" stroke="#4f46e5" strokeWidth="8" fill="transparent"
+                <circle cx="72" cy="72" r="64" stroke="#ff006e" strokeWidth="8" fill="transparent"
                   strokeDasharray={402}
                   strokeDashoffset={402 - (402 * attendancePct) / 100}
                   strokeLinecap="round"

@@ -27,6 +27,7 @@ import { RecordedClassPlayerModal } from '@/components/recorded-classes/Recorded
 import { TeacherLiveExamManager } from '@/components/live-exams/TeacherLiveExamManager';
 import { ReportCardModal } from '@/components/shared/ReportCardModal';
 import { API_BASE_URL, getSubdomain } from '@/config/api.config';
+import { broadcastLiveUpdate } from '@/hooks/useLiveRefresh';
 
 type TeacherTab = 'DASHBOARD' | 'LIVE_CLASSES' | 'RECORDED_CLASSES' | 'LIVE_EXAMS' | 'PROFILE' | 'ATTENDANCE' | 'STUDENTS' | 'MATERIALS' | 'ASSIGNMENTS' | 'VIDEOS' | 'EXAMS' | 'RESULTS';
 
@@ -202,7 +203,7 @@ export default function TeacherDashboard() {
     try {
       let token = '';
       if (typeof window !== 'undefined') {
-        const nameEQ = 'mock-auth-token=';
+        const nameEQ = 'scholarb_session=';
         const ca = document.cookie.split(';');
         for (let i = 0; i < ca.length; i++) {
           let c = ca[i].trim();
@@ -312,7 +313,7 @@ export default function TeacherDashboard() {
   const handleSelectBatch = async (batch: Batch) => {
     setSelectedBatch(batch);
     try {
-      const token = document.cookie.split('; ').find(row => row.startsWith('mock-auth-token='))?.split('=')[1] || localStorage.getItem('auth-token') || '';
+      const token = document.cookie.split('; ').find(row => row.startsWith('scholarb_session='))?.split('=')[1] || sessionStorage.getItem('auth-token') || localStorage.getItem('auth-token') || '';
       const res = await fetch(`${API_BASE_URL}/students?batchId=${batch.id}`, {
         headers: { 'Authorization': `Bearer ${token}`, 'X-Academy-Subdomain': getSubdomain() }
       });
@@ -369,6 +370,7 @@ export default function TeacherDashboard() {
       });
 
       toast('Rollcall Completed', `Successfully logged attendance for ${selectedSubject.name} (${recordsArray.length} students).`, 'success');
+      broadcastLiveUpdate('attendance');
     } catch (err: any) {
       toast('Submission failed', err.message || 'Server error', 'error');
     } finally {
@@ -576,6 +578,7 @@ export default function TeacherDashboard() {
         dueDate: asgDueDate,
       });
       toast('Success', 'Assignment task created and published.', 'success');
+      broadcastLiveUpdate('assignments');
       setIsAssignmentModalOpen(false);
       setAsgTitle('');
       setAsgDescription('');
@@ -1594,41 +1597,42 @@ export default function TeacherDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border font-medium">
-                {[
-                  { id: students[0]?.id || '1', name: 'Priya Nair', adm: 'HYV-2026-0002', roll: '10A-02', subject: 'Advanced Mathematics', marks: '95.0 / 100', grade: 'A+', status: 'pass' },
-                  { id: students[1]?.id || '2', name: 'Rohan Sharma', adm: 'HYV-2026-0003', roll: '10A-03', subject: 'Advanced Mathematics', marks: '84.5 / 100', grade: 'A', status: 'pass' },
-                  { id: students[2]?.id || '3', name: 'Sneha Patel', adm: 'HYV-2026-0006', roll: '10A-06', subject: 'Advanced Mathematics', marks: '89.0 / 100', grade: 'A', status: 'pass' },
-                  { id: students[3]?.id || '4', name: 'Devendra Verma', adm: 'HYV-2026-0004', roll: '10A-04', subject: 'Advanced Mathematics', marks: '78.0 / 100', grade: 'B', status: 'pass' },
-                  { id: students[4]?.id || '5', name: 'Kiran Reddy', adm: 'HYV-2026-0005', roll: '10A-05', subject: 'Advanced Mathematics', marks: '42.0 / 100', grade: 'F', status: 'fail' }
-                ].map((row) => (
-                  <tr key={row.adm} className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-zinc-900 dark:text-zinc-100">{row.name}</td>
-                    <td className="py-3.5 px-4 font-mono">{row.adm}</td>
-                    <td className="py-3.5 px-4 font-mono">{row.roll}</td>
-                    <td className="py-3.5 px-4 text-indigo-600 font-semibold">{row.subject}</td>
-                    <td className="py-3.5 px-4 text-center font-bold">{row.marks}</td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${row.status === 'pass' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-                        {row.grade}
-                      </span>
+                {students.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 px-4 text-center text-xs text-slate-400">
+                      No enrolled students found for your assigned classes yet.
                     </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <Badge variant={row.status === 'pass' ? 'success' : 'error'}>
-                        {row.status === 'pass' ? 'Passed' : 'Failed'}
-                      </Badge>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
+                  </tr>
+                ) : students.map((std: any) => {
+                  const fullName = std.user ? `${std.user.firstName || ''} ${std.user.lastName || ''}`.trim() : std.name || 'Student';
+                  return (
+                    <tr key={std.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-4 font-bold text-slate-900">{fullName}</td>
+                      <td className="py-3.5 px-4 font-mono">{std.admissionNumber || '—'}</td>
+                      <td className="py-3.5 px-4 font-mono">{std.rollNumber || std.grade || '—'}</td>
+                      <td className="py-3.5 px-4 text-[#ff006e] font-semibold">{selectedSubject?.name || std.course?.name || 'All Subjects'}</td>
+                      <td className="py-3.5 px-4 text-center font-bold">Live DB</td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#fff0f6] text-[#ff006e]">
+                          View
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <Badge variant="success">Active</Badge>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => handleOpenTeacherReportCard(row.id)}
-                        className="h-8 text-xs font-bold gap-1 border-indigo-200 text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                        onClick={() => handleOpenTeacherReportCard(std.id)}
+                        className="h-8 text-xs font-bold gap-1 border-[#ffc2dc] text-[#ff006e] hover:bg-[#fff0f6] cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" /> Download Report Card
                       </Button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1880,6 +1884,7 @@ export default function TeacherDashboard() {
                         scheduledEndTime: liveEndTime ? new Date(liveEndTime).toISOString() : undefined,
                       });
                       toast('Class Scheduled', 'Your live session is scheduled.', 'success');
+                      broadcastLiveUpdate('classes');
                       setIsLiveClassModalOpen(false);
                       fetchTeacherLiveClasses();
                     } catch (err: any) {

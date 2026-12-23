@@ -18,6 +18,83 @@ export class AcademicService {
   // COURSE OPERATIONS
   // ==========================================
 
+  private parsePriceMinor(val?: string | number): bigint {
+    if (val === undefined || val === null || val === '') return 0n;
+    const raw = typeof val === 'string' ? val.trim() : String(Math.trunc(val));
+    if (!/^\d+$/.test(raw)) {
+      throw new BadRequestException('Course price must be a non-negative integer in minor units (paise).');
+    }
+    return BigInt(raw);
+  }
+
+  private async syncCourseMarketplaceProduct(
+    tx: any,
+    academyId: string,
+    course: any,
+    publishIfMissing: boolean,
+  ) {
+    const existing = await tx.product.findFirst({
+      where: { academyId, courseId: course.id, productType: 'COURSE' },
+    });
+
+    if (!existing && !publishIfMissing) {
+      return null;
+    }
+
+    let categoryId: string | null = existing?.categoryId || null;
+    if (course.category) {
+      const normalized = String(course.category).trim().toUpperCase();
+      const cat = await tx.productCategory.findFirst({
+        where: { academyId, code: normalized },
+      });
+      if (cat) categoryId = cat.id;
+    }
+
+    const activeStatus = course.status === 'active' ? 'ACTIVE' : 'INACTIVE';
+
+    if (existing) {
+      return tx.product.update({
+        where: { id: existing.id },
+        data: {
+          name: course.name,
+          description: course.description || existing.description,
+          categoryId,
+          priceMinor: BigInt(course.priceMinor ?? 0n),
+          currency: course.currency || 'INR',
+          status: activeStatus,
+        },
+      });
+    }
+
+    const baseSku = `PRD-${String(course.code || 'CRS')
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
+      .slice(0, 60)}`;
+    const skuConflict = await tx.product.findFirst({
+      where: { academyId, sku: baseSku },
+    });
+    const sku = skuConflict
+      ? `${baseSku}-${course.id.slice(0, 4).toUpperCase()}`
+      : baseSku;
+
+    return tx.product.create({
+      data: {
+        academyId,
+        categoryId,
+        courseId: course.id,
+        sku,
+        name: course.name,
+        description: course.description || null,
+        productType: 'COURSE',
+        priceMinor: BigInt(course.priceMinor ?? 0n),
+        currency: course.currency || 'INR',
+        trackInventory: false,
+        stockQuantity: 0,
+        status: activeStatus,
+      },
+    });
+  }
+
   async createCourse(academyId: string, dto: CreateCourseDto) {
     const branch = await this.prisma.branch.findFirst({
       where: { id: dto.branchId, academyId, deletedAt: null },
@@ -47,6 +124,13 @@ export class AcademicService {
     }
 
     return this.prisma.$transaction(async (tx: any) => {
+      const priceMinor = this.parsePriceMinor(dto.priceMinor);
+      const deliveryMode = (dto.deliveryMode || 'ONLINE').toUpperCase();
+      const category = dto.category ? dto.category.trim().toUpperCase() : null;
+      const skillTags = Array.isArray(dto.skillTags)
+        ? dto.skillTags.map((t) => String(t).trim()).filter(Boolean)
+        : [];
+
       const course = await tx.course.create({
         data: {
           academyId,
@@ -57,8 +141,18 @@ export class AcademicService {
           branchId: dto.branchId,
           duration: dto.duration,
           status: dto.status || 'active',
+          category,
+          deliveryMode,
+          priceMinor,
+          currency: (dto.currency || 'INR').toUpperCase(),
+          capacity: dto.capacity ?? 30,
+          skillTags,
         },
       });
+
+      if (dto.publishToMarketplace !== false) {
+        await this.syncCourseMarketplaceProduct(tx, academyId, course, true);
+      }
 
       if (dto.subjects && dto.subjects.length > 0) {
         for (const sub of dto.subjects) {
@@ -163,7 +257,18 @@ export class AcademicService {
     const [courses, total] = await Promise.all([
       this.prisma.course.findMany({
         where: whereClause,
-        include: { branch: true },
+        include: {
+          branch: true,
+          products: {
+            where: { productType: 'COURSE' },
+            select: { id: true, sku: true, priceMinor: true, status: true },
+            take: 1,
+          },
+          subjects: {
+            where: { deletedAt: null },
+            select: { id: true, name: true, code: true, subjectType: true },
+          },
+        },
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
@@ -195,6 +300,11 @@ export class AcademicService {
       include: {
         subjects: { where: { deletedAt: null } },
         branch: true,
+        products: {
+          where: { productType: 'COURSE' },
+          select: { id: true, sku: true, priceMinor: true, status: true },
+          take: 1,
+        },
       },
     });
 
@@ -293,18 +403,45 @@ export class AcademicService {
     }
 
     return this.prisma.$transaction(async (tx: any) => {
+      const updateData: any = {
+        name: dto.name,
+        code: dto.code,
+        description: dto.description,
+        syllabusId: dto.syllabusId,
+        branchId: dto.branchId,
+        duration: dto.duration,
+        status: dto.status,
+      };
+      if (dto.category !== undefined) {
+        updateData.category = dto.category ? dto.category.trim().toUpperCase() : null;
+      }
+      if (dto.deliveryMode !== undefined) {
+        updateData.deliveryMode = dto.deliveryMode.toUpperCase();
+      }
+      if (dto.priceMinor !== undefined) {
+        updateData.priceMinor = this.parsePriceMinor(dto.priceMinor);
+      }
+      if (dto.currency !== undefined) {
+        updateData.currency = dto.currency.toUpperCase();
+      }
+      if (dto.capacity !== undefined) {
+        updateData.capacity = dto.capacity;
+      }
+      if (dto.skillTags !== undefined) {
+        updateData.skillTags = dto.skillTags.map((t) => String(t).trim()).filter(Boolean);
+      }
+
       const updatedCourse = await tx.course.update({
         where: { id: course.id },
-        data: {
-          name: dto.name,
-          code: dto.code,
-          description: dto.description,
-          syllabusId: dto.syllabusId,
-          branchId: dto.branchId,
-          duration: dto.duration,
-          status: dto.status,
-        },
+        data: updateData,
       });
+
+      await this.syncCourseMarketplaceProduct(
+        tx,
+        academyId,
+        updatedCourse,
+        Boolean(dto.publishToMarketplace),
+      );
 
       if (dto.subjects) {
         for (const sub of dto.subjects) {

@@ -121,8 +121,7 @@ export default function StudentsPage() {
 
   // Copy portal credentials to clipboard helper
   const handleCopyStudentCredentials = (student: Student & { temporaryPassword?: string }) => {
-    const code = (student.admissionNumber || 'STD').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-    const passText = student.temporaryPassword || (student as any).temporaryPassword || `Std#${code}2026!`;
+    const passText = student.temporaryPassword || 'Set by user (bcrypt-hashed)';
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const text = `Student Portal Credentials\nUsername: ${student.email}\nPassword: ${passText}\nLogin Portal: ${origin}/login`;
     navigator.clipboard.writeText(text);
@@ -365,21 +364,20 @@ export default function StudentsPage() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-100 text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                  <th className="px-6 py-4">Student</th>
-                  <th className="px-6 py-4">Portal Credentials</th>
-                  <th className="px-6 py-4">Adm Number</th>
-                  <th className="px-6 py-4">Branch</th>
-                  <th className="px-6 py-4">Course / Batch</th>
-                  <th className="px-6 py-4">Attendance</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-extrabold uppercase tracking-wider text-[#323f44]">
+                  <th className="px-4 py-3">Student</th>
+                  <th className="px-4 py-3">Portal Credentials</th>
+                  <th className="px-4 py-3">Adm #</th>
+                  <th className="px-4 py-3">Course / Batch</th>
+                  <th className="px-4 py-3">Attendance</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-bold text-slate-900">
                 {students.map((student) => (
                   <tr key={student.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4 min-w-[160px]">
                       <button
                         type="button"
                         onClick={() => handleOpenDetail(student)}
@@ -395,19 +393,19 @@ export default function StudentsPage() {
                       <div className="flex flex-col gap-1 text-xs">
                         <div className="flex items-center gap-1.5 font-semibold text-slate-900">
                           <span className="text-slate-500 font-bold">User:</span>
-                          <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-[11px] font-bold text-indigo-700">{student.email}</span>
+                          <span className="font-mono bg-[#fff0f6] border border-[#ffc2dc] px-1.5 py-0.5 rounded text-[11px] font-bold text-[#ff006e]">{student.email}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
                             <span className="text-slate-500 font-bold">Pass:</span>
-                            <span className="font-mono bg-slate-100 border border-slate-200 text-slate-900 px-1.5 py-0.5 rounded text-[11px] font-bold select-all">
-                              {(student as any).temporaryPassword || 'V&aga*Ae$6wWt8g'}
+                            <span className="font-mono bg-slate-100 border border-slate-200 text-slate-600 px-1.5 py-0.5 rounded text-[11px] font-semibold">
+                              {(student as any).temporaryPassword || 'Hidden (bcrypt)'}
                             </span>
                           </div>
                           <button
                             onClick={() => handleCopyStudentCredentials(student)}
                             className="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
-                            title="Copy Username & Credentials Info"
+                            title="Copy Student Email"
                           >
                             {copiedId === student.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
@@ -423,22 +421,19 @@ export default function StudentsPage() {
                         {student.admissionNumber}
                       </button>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="text-slate-800 font-bold text-xs">
-                        {student.branch?.name || 'Not mapped'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-3">
                       <div className="flex flex-col text-xs font-bold">
-                        <span className="text-slate-900">{student.course?.name || 'N/A'}</span>
-                        <span className="text-slate-600">{student.batch?.name || 'N/A'}</span>
+                        <span className="text-[#323f44]">{student.course?.name || 'N/A'}</span>
+                        <span className="text-slate-500 font-medium">{student.batch?.name || 'N/A'}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4">
                       <div className="flex items-center gap-1.5">
-                        <CalendarCheck className="w-4 h-4 text-emerald-600" />
-                        <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          92.4% Avg
+                        <CalendarCheck className="w-4 h-4 text-slate-400" />
+                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          {(student as any).attendancePercentage !== undefined
+                            ? `${(student as any).attendancePercentage}%`
+                            : 'View'}
                         </span>
                       </div>
                     </td>
@@ -567,7 +562,7 @@ export default function StudentsPage() {
                   <div className="p-2.5 bg-white rounded-xl border border-amber-200">
                     <span className="text-slate-500 block text-[10px] uppercase mb-0.5">Portal Password</span>
                     <span className="text-amber-800 font-mono font-black select-all">
-                      {selectedStudent.temporaryPassword || (selectedStudent as any).temporaryPassword || `Std#${(selectedStudent.admissionNumber || 'STD').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}2026!`}
+                      {selectedStudent.temporaryPassword || 'Hidden (bcrypt-hashed)'}
                     </span>
                   </div>
                 </div>

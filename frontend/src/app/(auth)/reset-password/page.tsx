@@ -2,52 +2,148 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { useToast } from '@/providers/ToastProvider';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ScholarBLogo } from '@/components/shared/ScholarBLogo';
+import { scholarbApi } from '@/services/scholarb-api';
 
 export default function ResetPasswordPage() {
-  const { toast } = useToast();
+  const [mode, setMode] = React.useState<'request' | 'reset'>('request');
   const [email, setEmail] = React.useState('');
+  const [token, setToken] = React.useState('');
+  const [newPassword, setNewPassword] = React.useState('');
+  const [status, setStatus] = React.useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const [loading, setLoading] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast('Password Reset link Sent!', 'Please check your mailbox for further instructions.', 'info');
+    setLoading(true);
+    setStatus(null);
+    try {
+      await scholarbApi.forgotPassword(email.trim());
+      setStatus({
+        type: 'ok',
+        msg: 'If an active account exists for this email, a password reset link has been queued.',
+      });
+    } catch (err: any) {
+      setStatus({ type: 'err', msg: err.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setStatus(null);
+    try {
+      await scholarbApi.resetPassword(token.trim(), newPassword);
+      setStatus({ type: 'ok', msg: 'Password updated successfully. You may now sign in.' });
+    } catch (err: any) {
+      setStatus({ type: 'err', msg: err.message });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-6 py-12 select-none">
-      <div className="w-full max-w-md space-y-8 bg-card border border-border p-8 rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-        <div className="text-center space-y-2">
-          <div className="mx-auto w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white font-black text-xl shadow-md">
-            H
-          </div>
-          <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 tracking-tight">
-            Reset Password
-          </h2>
-          <p className="text-xs text-zinc-400 font-medium leading-relaxed max-w-xs mx-auto">
-            Input your email below to receive recovery details.
-          </p>
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col justify-center items-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex justify-center">
+          <ScholarBLogo />
         </div>
+        <div className="sb-card p-6 sm:p-8">
+          <h1 className="text-xl font-bold text-slate-900">Account Recovery</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Request a recovery token or set a new password using your issued reset token.
+          </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Email Address"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="admin@academy.edu"
-          />
-          <Button type="submit" className="w-full h-11 mt-4">
-            Send Reset Link
-          </Button>
-        </form>
+          <div className="mt-4 flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setMode('request')}
+              className={`flex-1 rounded-md py-1.5 cursor-pointer ${mode === 'request' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
+            >
+              Request Link
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('reset')}
+              className={`flex-1 rounded-md py-1.5 cursor-pointer ${mode === 'reset' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}
+            >
+              Enter Reset Token
+            </button>
+          </div>
 
-        <div className="text-center text-xs text-zinc-450 pt-2 border-t border-border/60">
-          <Link href="/login" className="text-primary hover:underline font-semibold">
-            Back to Sign In
-          </Link>
+          {status && (
+            <div
+              className={`mt-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs ${
+                status.type === 'ok'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-700'
+              }`}
+            >
+              {status.type === 'ok' && <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />}
+              <span>{status.msg}</span>
+            </div>
+          )}
+
+          {mode === 'request' ? (
+            <form onSubmit={handleRequest} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-700">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@scholarb.com"
+                  className="sb-focus w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <button
+                disabled={loading}
+                className="sb-gradient-cta w-full rounded-lg py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                {loading ? 'Sending...' : 'Request Reset Link'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleReset} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-700">Reset Token</label>
+                <input
+                  required
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  className="sb-focus w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-700">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="sb-focus w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <button
+                disabled={loading}
+                className="sb-gradient-cta w-full rounded-lg py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+              >
+                {loading ? 'Updating...' : 'Set New Password'}
+              </button>
+            </form>
+          )}
+
+          <div className="mt-6 text-center">
+            <Link href="/login" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-teal-700">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Sign In
+            </Link>
+          </div>
         </div>
       </div>
     </div>

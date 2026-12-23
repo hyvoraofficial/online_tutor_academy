@@ -44,17 +44,18 @@ export class AuthController {
     refreshToken: string,
   ) {
     const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie('hyvora_access_token', accessToken, {
+    const sameSite = (process.env.COOKIE_SAMESITE as 'lax' | 'none' | 'strict') || (isProduction ? 'none' : 'lax');
+    res.cookie('scholarb_access_token', accessToken, {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
+      secure: isProduction || sameSite === 'none',
+      sameSite,
       maxAge: 15 * 60 * 1000, // 15 minutes
       path: '/',
     });
-    res.cookie('hyvora_refresh_token', refreshToken, {
+    res.cookie('scholarb_refresh_token', refreshToken, {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
+      secure: isProduction || sameSite === 'none',
+      sameSite,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       path: '/api/v1/auth',
     });
@@ -62,16 +63,17 @@ export class AuthController {
 
   private clearSessionCookies(res: Response) {
     const isProduction = process.env.NODE_ENV === 'production';
-    res.clearCookie('hyvora_access_token', {
+    const sameSite = (process.env.COOKIE_SAMESITE as 'lax' | 'none' | 'strict') || (isProduction ? 'none' : 'lax');
+    res.clearCookie('scholarb_access_token', {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
+      secure: isProduction || sameSite === 'none',
+      sameSite,
       path: '/',
     });
-    res.clearCookie('hyvora_refresh_token', {
+    res.clearCookie('scholarb_refresh_token', {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
+      secure: isProduction || sameSite === 'none',
+      sameSite,
       path: '/api/v1/auth',
     });
   }
@@ -130,7 +132,7 @@ export class AuthController {
     @Body() dto: RefreshTokenDto,
   ) {
     const refreshToken =
-      dto?.refreshToken || this.readCookie(req, 'hyvora_refresh_token');
+      dto?.refreshToken || this.readCookie(req, 'scholarb_refresh_token');
     if (!refreshToken) {
       throw new UnauthorizedException('Refresh token is required.');
     }

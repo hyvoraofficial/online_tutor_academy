@@ -7,6 +7,9 @@ import {
   IsArray,
   ValidateNested,
   IsEnum,
+  IsInt,
+  IsBoolean,
+  Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -111,6 +114,71 @@ export class CreateCourseDto {
   @IsString()
   @IsOptional()
   status?: string;
+
+  @ApiProperty({
+    example: 'CNC',
+    description: 'Business vertical / category (e.g. ACADEMIC, CNC, 3D_PRINTING, MUSIC, PROGRAMMING, CAREER)',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  category?: string;
+
+  @ApiProperty({
+    example: 'HYBRID',
+    description: 'Delivery mode: ONLINE, OFFLINE, or HYBRID',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  deliveryMode?: string;
+
+  @ApiProperty({
+    example: '400000',
+    description: 'Course price in integer minor currency units (paise for INR; e.g. 400000 = INR 4,000)',
+    required: false,
+  })
+  @IsOptional()
+  priceMinor?: string | number;
+
+  @ApiProperty({
+    example: 'INR',
+    description: '3-letter currency code',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  currency?: string;
+
+  @ApiProperty({
+    example: 30,
+    description: 'Maximum student capacity',
+    required: false,
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  @Type(() => Number)
+  capacity?: number;
+
+  @ApiProperty({
+    example: ['CNC', 'G-Code', 'Manufacturing'],
+    description: 'Skill tags acquired upon completion',
+    required: false,
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  skillTags?: string[];
+
+  @ApiProperty({
+    example: true,
+    description: 'Automatically create/sync linked Marketplace course product',
+    required: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  publishToMarketplace?: boolean;
 
   @ApiProperty({ type: [CreateCourseSubjectDto], required: false })
   @IsArray()

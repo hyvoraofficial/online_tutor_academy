@@ -12,6 +12,19 @@ export interface Course {
     name: string;
   };
   duration?: string;
+  category?: string;
+  deliveryMode?: string;
+  priceMinor?: string | number;
+  currency?: string;
+  capacity?: number;
+  skillTags?: string[];
+  publishToMarketplace?: boolean;
+  products?: {
+    id: string;
+    sku: string;
+    priceMinor: string | number;
+    status: string;
+  }[];
   createdAt: string;
   updatedAt: string;
   subjects?: {
@@ -23,6 +36,29 @@ export interface Course {
     status?: string;
   }[];
 }
+
+export function formatCoursePrice(priceMinor?: string | number | null, currency = 'INR'): string {
+  try {
+    const minor = BigInt(priceMinor ?? 0);
+    if (minor <= BigInt(0)) return 'Free';
+    const rupees = Number(minor) / 100;
+    return `${currency === 'INR' ? '₹' : currency + ' '}${rupees.toLocaleString('en-IN', {
+      maximumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    })}`;
+  } catch {
+    return '₹0';
+  }
+}
+
+export const COURSE_CATEGORY_OPTIONS = [
+  { value: 'ACADEMIC', label: 'Academic Tutoring' },
+  { value: 'CNC', label: 'CNC & Manufacturing' },
+  { value: '3D_PRINTING', label: '3D Printing & CAD' },
+  { value: 'MUSIC', label: 'Music & Creative Arts' },
+  { value: 'PROGRAMMING', label: 'Programming & Robotics' },
+  { value: 'CAREER', label: 'Career & Professional Skills' },
+  { value: 'VOCATIONAL', label: 'Vocational Training' },
+];
 
 export interface PaginatedCourses {
   courses: Course[];
@@ -39,9 +75,10 @@ export const courseService = {
     const token = getAuthToken();
     const response = await fetch(`${API_BASE_URL}/academic/courses`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': token ? `Bearer ${token}` : '',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'X-Academy-Subdomain': getSubdomain(),
       },
       body: JSON.stringify(data),
@@ -73,8 +110,9 @@ export const courseService = {
     try {
       const response = await fetch(`${API_BASE_URL}/academic/courses?${query.toString()}`, {
         method: 'GET',
+        credentials: 'include',
         headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'X-Academy-Subdomain': getSubdomain(),
         },
       });
@@ -99,8 +137,9 @@ export const courseService = {
     const token = getAuthToken();
     const response = await fetch(`${API_BASE_URL}/academic/courses/${id}`, {
       method: 'GET',
+      credentials: 'include',
       headers: {
-        'Authorization': token ? `Bearer ${token}` : '',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'X-Academy-Subdomain': getSubdomain(),
       },
     });
@@ -115,9 +154,10 @@ export const courseService = {
     const token = getAuthToken();
     const response = await fetch(`${API_BASE_URL}/academic/courses/${id}`, {
       method: 'PATCH',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': token ? `Bearer ${token}` : '',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'X-Academy-Subdomain': getSubdomain(),
       },
       body: JSON.stringify(data),
@@ -136,8 +176,9 @@ export const courseService = {
       : `${API_BASE_URL}/academic/courses/${id}`;
     const response = await fetch(url, {
       method: 'DELETE',
+      credentials: 'include',
       headers: {
-        'Authorization': token ? `Bearer ${token}` : '',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'X-Academy-Subdomain': getSubdomain(),
       },
     });

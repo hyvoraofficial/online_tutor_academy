@@ -140,38 +140,29 @@ describe('Security Hardening Verification', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('resolves eduerp.hyvorademo.in header or Origin+eduerp to registered hyvora tenant', async () => {
-      const hyvoraAcademy = { id: 'a-hyv', name: 'Hyvora Academy', subdomain: 'hyvora', status: 'active' };
-      const findFirst = jest.fn().mockResolvedValue(hyvoraAcademy);
+    it('resolves scholarb.com domain mapping and rejects unmapped legacy domains', async () => {
+      const scholarbAcademy = { id: 'a-sb', name: 'ScholarB Academy', subdomain: 'scholarb', status: 'active' };
+      const findFirst = jest.fn().mockResolvedValue(scholarbAcademy);
       const guard = new TenantGuard({ academy: { findFirst } } as any);
 
-      // Case 1: Mapped Origin sending legacy X-Academy-Subdomain: eduerp
       const req1: any = {
-        headers: {
-          'x-academy-subdomain': 'eduerp',
-          origin: 'https://eduerp.hyvorademo.in',
-        },
+        headers: { 'x-academy-subdomain': 'demo.scholarb.com' },
         query: {},
       };
       await expect(guard.canActivate(makeCtx(req1))).resolves.toBe(true);
-      expect(req1.tenant).toBe(hyvoraAcademy);
+      expect(req1.tenant).toBe(scholarbAcademy);
       expect(findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            OR: [{ subdomain: 'hyvora' }, { domain: 'eduerp.hyvorademo.in' }],
+            OR: [{ subdomain: 'scholarb' }, { domain: 'demo.scholarb.com' }],
             deletedAt: null,
           }),
         }),
       );
 
-      // Case 2: Full mapped domain passed directly in X-Academy-Subdomain
-      findFirst.mockClear();
-      const req2: any = {
-        headers: { 'x-academy-subdomain': 'eduerp.hyvorademo.in' },
-        query: {},
-      };
-      await expect(guard.canActivate(makeCtx(req2))).resolves.toBe(true);
-      expect(req2.tenant).toBe(hyvoraAcademy);
+      // Platform context is disabled in ScholarB Academy
+      const reqPlatform: any = { headers: { 'x-academy-subdomain': 'platform' }, query: {} };
+      await expect(guard.canActivate(makeCtx(reqPlatform))).rejects.toThrow(NotFoundException);
     });
 
     it('rejects X-Academy-Subdomain: eduerp when Origin is unmapped or spoofed', async () => {
@@ -419,7 +410,7 @@ describe('Security Hardening Verification', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
-    it('rejects non-SUPER_ADMIN login in platform context', async () => {
+    it('rejects platform login context and SUPER_ADMIN portal access in ScholarB Academy', async () => {
       const realHash = await bcrypt.hash('ValidPass!1', 4);
       const prisma = {
         user: {
@@ -438,7 +429,7 @@ describe('Security Hardening Verification', () => {
 
       await expect(
         service.authenticate('platform', { email: 'admin@a1.com', password: 'ValidPass!1' } as any),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('does not leak resetTokenSimulation in forgotPassword and stores SHA-256 hash', async () => {

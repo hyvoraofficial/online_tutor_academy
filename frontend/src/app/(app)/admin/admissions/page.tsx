@@ -319,8 +319,8 @@ export default function AdmissionsPage() {
         {icon}
       </div>
       <div>
-        <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">{title}</h3>
-        <p className="text-xs text-zinc-500">{subtitle}</p>
+        <h3 className="text-base font-bold text-[#323f44]">{title}</h3>
+        <p className="text-xs text-slate-500">{subtitle}</p>
       </div>
     </div>
   );
@@ -330,10 +330,10 @@ export default function AdmissionsPage() {
       
       {/* Page Title */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#323f44]">
           New Admission Registration
         </h1>
-        <p className="text-xs sm:text-sm text-zinc-500 mt-1">
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Admit new student profiles, provision login credentials, and configure operational billing settings.
         </p>
       </div>
@@ -467,7 +467,7 @@ export default function AdmissionsPage() {
         {/* STEP 3: BATCH */}
         {step === 'BATCH' && (
           <div className="space-y-4">
-            {renderHeader('Select study Batch', 'Select class session group', <Layers className="w-5 h-5" />)}
+            {renderHeader('Select Study Batch', 'Select class session group', <Layers className="w-5 h-5" />)}
             
             {errors.batch && (
               <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-xs font-semibold text-rose-600 flex items-center gap-2">
@@ -488,26 +488,43 @@ export default function AdmissionsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
-              {filteredBatches.map(b => (
-                <button
-                  key={b.id}
-                  onClick={() => {
-                    setSelectedBatch(b);
-                    setErrors({});
-                  }}
-                  className={`p-4 rounded-xl border text-left flex justify-between items-center transition-all ${
-                    selectedBatch?.id === b.id 
-                      ? 'border-primary bg-primary/5 text-primary' 
-                      : 'border-border bg-card hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
-                  }`}
-                >
-                  <div>
-                    <span className="font-bold text-sm block">{b.name}</span>
-                    <span className="text-xs text-zinc-400 mt-0.5 block">{b.code} ({b.capacity} cap)</span>
-                  </div>
-                  {selectedBatch?.id === b.id && <Check className="w-4 h-4 text-primary shrink-0" />}
-                </button>
-              ))}
+              {filteredBatches.length === 0 ? (
+                <div className="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center space-y-2">
+                  <p className="text-xs font-bold text-[#323f44]">
+                    {isLoadingDropdowns ? 'Loading study batches...' : 'No active batches found for this course.'}
+                  </p>
+                  {!isLoadingDropdowns && (
+                    <button
+                      type="button"
+                      onClick={() => router.push('/admin/batches')}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#ff006e] hover:bg-[#e50063] px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
+                    >
+                      Manage / Create Batches
+                    </button>
+                  )}
+                </div>
+              ) : (
+                filteredBatches.map(b => (
+                  <button
+                    key={b.id}
+                    onClick={() => {
+                      setSelectedBatch(b);
+                      setErrors({});
+                    }}
+                    className={`p-4 rounded-xl border text-left flex justify-between items-center transition-all cursor-pointer ${
+                      selectedBatch?.id === b.id 
+                        ? 'border-[#ff006e] bg-[#fff0f6] text-[#ff006e]' 
+                        : 'border-slate-200 bg-white hover:bg-slate-50 text-[#323f44]'
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold text-sm block">{b.name}</span>
+                      <span className="text-xs text-slate-500 mt-0.5 block">{b.code} ({b.capacity} cap)</span>
+                    </div>
+                    {selectedBatch?.id === b.id && <Check className="w-4 h-4 text-[#ff006e] shrink-0" />}
+                  </button>
+                ))
+              )}
             </div>
 
             <div className="flex justify-between pt-4 border-t border-border">
@@ -620,7 +637,7 @@ export default function AdmissionsPage() {
               id="rollNumber"
               value={rollNumber}
               onChange={(e) => setRollNumber(e.target.value)}
-              placeholder="e.g. HYVORA-1234"
+              placeholder="e.g. SB-2026-0001"
             />
 
             <div className="flex justify-between pt-4 border-t border-border">

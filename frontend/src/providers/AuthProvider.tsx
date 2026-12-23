@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useAuthStore, UserSession } from '@/store/useAuthStore';
 import { UserRole } from '@/config/roles';
 
-// Helper to get cookies client-side
+import { SESSION_COOKIE_NAME, setAuthCookie, apiFetch } from '@/config/api.config';
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
   const nameEQ = name + '=';
@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     const syncSession = () => {
-      let token = getCookie('mock-auth-token') || sessionStorage.getItem('auth-token') || localStorage.getItem('auth-token');
+      let token = getCookie(SESSION_COOKIE_NAME) || sessionStorage.getItem('auth-token') || localStorage.getItem('auth-token');
       const storedUser = sessionStorage.getItem('auth-user') || localStorage.getItem('auth-user');
       const storedRole = sessionStorage.getItem('auth-role') || localStorage.getItem('auth-role');
 
@@ -36,13 +36,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (e) {}
       }
 
-      if (token && storedUser && storedRole) {
+      if (token && storedUser && storedRole && storedRole !== 'SUPER_ADMIN') {
         try {
           const user = JSON.parse(storedUser) as UserSession;
           const role = storedRole as UserRole;
-          document.cookie = `mock-auth-token=${token}; path=/; max-age=604800; SameSite=Lax`;
+          setAuthCookie(token, 900);
+          sessionStorage.setItem('auth-token', token);
           localStorage.setItem('auth-token', token);
           login(user, role, token);
+
+          // Silently refresh cached profile from the database so name/email changes appear immediately
+          apiFetch('/auth/me')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((body) => {
+              const fresh = body?.data ?? body;
+              if (fresh && fresh.id && fresh.firstName !== undefined) {
+                const updatedUser: UserSession = {
+                  ...user,
+                  firstName: fresh.firstName,
+                  lastName: fresh.lastName ?? '',
+                  email: fresh.email ?? user.email,
+                };
+                if (
+                  updatedUser.firstName !== user.firstName ||
+                  updatedUser.lastName !== user.lastName ||
+                  updatedUser.email !== user.email
+                ) {
+                  sessionStorage.setItem('auth-user', JSON.stringify(updatedUser));
+                  localStorage.setItem('auth-user', JSON.stringify(updatedUser));
+                  login(updatedUser, role, token!);
+                }
+              }
+            })
+            .catch(() => {});
         } catch (err) {
           console.error('Failed to restore authentication session:', err);
           logout();
@@ -67,10 +93,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   if (isInitializing) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f7f7]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-          <p className="text-sm font-semibold text-zinc-500 animate-pulse">Initializing Portal Session...</p>
+          <div className="w-8 h-8 rounded-full border-4 border-[#ff006e] border-t-transparent animate-spin" />
+          <p className="text-sm font-semibold text-slate-500 animate-pulse">Initializing Portal Session...</p>
         </div>
       </div>
     );

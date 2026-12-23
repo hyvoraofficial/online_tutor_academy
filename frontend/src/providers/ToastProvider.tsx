@@ -12,6 +12,7 @@ export interface ToastMessage {
 interface ToastContextType {
   toasts: ToastMessage[];
   toast: (title: string, description?: string, type?: ToastMessage['type']) => void;
+  showToast: (message: string, type?: ToastMessage['type']) => void;
   dismiss: (id: string) => void;
 }
 
@@ -34,8 +35,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const showToast = React.useCallback(
+    (message: string, type: ToastMessage['type'] = 'info') => {
+      toast(message, undefined, type);
+    },
+    [toast],
+  );
+
   return (
-    <ToastContext.Provider value={{ toasts, toast, dismiss }}>
+    <ToastContext.Provider value={{ toasts, toast, showToast, dismiss }}>
       {children}
       {/* Toast Render Panel */}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">

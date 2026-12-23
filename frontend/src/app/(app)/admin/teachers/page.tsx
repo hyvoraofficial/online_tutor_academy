@@ -695,7 +695,7 @@ export default function TeachersAdminPage() {
                     const lastName = t.user?.lastName || (t as any).lastName || 'Member';
                     const empCode = (t.employeeNumber || 'TCH').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
                     const rawPass = t.temporaryPassword || (t as any).temporaryPassword || `Tch#${empCode}2026!`;
-                    const teacherEmail = t.user?.email || (t as any).email || `${firstName.toLowerCase()}@hyvora.com`;
+                    const teacherEmail = t.user?.email || (t as any).email || `${firstName.toLowerCase()}@scholarb.com`;
 
                     return (
                       <tr key={t.id} className="hover:bg-slate-50 transition-colors">
@@ -1069,7 +1069,7 @@ export default function TeachersAdminPage() {
                 <Input
                   label="Email Address *"
                   type="email"
-                  placeholder="e.g. ramesh@hyvora.com"
+                  placeholder="e.g. tutor@scholarb.com"
                   value={newTeacherEmail}
                   onChange={(e) => setNewTeacherEmail(e.target.value)}
                   error={newTeacherFieldErrors.email}
@@ -1292,7 +1292,7 @@ export default function TeachersAdminPage() {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  const text = `HYVORA ERP Teacher Credentials:\nName: ${createdCredentialsModal.name}\nEmail: ${createdCredentialsModal.email}\nEmployee ID: ${createdCredentialsModal.employeeNumber}\nPassword: ${createdCredentialsModal.password}`;
+                  const text = `ScholarB Academy Tutor Credentials:\nName: ${createdCredentialsModal.name}\nEmail: ${createdCredentialsModal.email}\nTutor ID: ${createdCredentialsModal.employeeNumber}\nPassword: ${createdCredentialsModal.password}`;
                   navigator.clipboard.writeText(text);
                   toast('Copied', 'Teacher credentials copied to clipboard.', 'success');
                 }}

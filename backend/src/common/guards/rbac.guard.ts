@@ -14,7 +14,6 @@ import {
 } from '../decorators/permissions.decorator';
 
 const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
-  SUPER_ADMIN: ['*'],
   ACADEMY_ADMIN: ['*'],
   TEACHER: [
     'materials:create',
@@ -64,6 +63,13 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'question-bank:update',
     'question-bank:delete',
     'question-bank:manage',
+    'sessions:read',
+    'demos:read',
+    'progress:read',
+    'communication:read',
+    'communication:create',
+    'support:create',
+    'support:read',
   ],
   STUDENT: [
     'materials:read',
@@ -80,6 +86,13 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     'live-classes:read',
     'recorded-classes:read',
     'live-exams:read',
+    'sessions:read',
+    'packages:read',
+    'progress:read',
+    'communication:read',
+    'communication:create',
+    'support:create',
+    'support:read',
   ],
 };
 
@@ -112,56 +125,57 @@ export class RbacGuard implements CanActivate {
       );
     }
 
-    const isSuperAdmin = user.role === 'SUPER_ADMIN';
-
-    // Platform-global context and @SuperAdminOnly() routes require verified SUPER_ADMIN
-    const requestTenant = request.tenant;
-    if (
-      isSuperAdminOnly &&
-      !isSuperAdmin
-    ) {
+    // SUPER_ADMIN and standalone PARENT portals are disabled in ScholarB Academy — reject explicitly
+    if (user.role === 'SUPER_ADMIN') {
       throw new ForbiddenException(
-        'Access denied: platform super-administrator privileges required.',
+        'Super Admin portal is disabled in this ScholarB Academy deployment.',
+      );
+    }
+    if (user.role === 'PARENT') {
+      throw new ForbiddenException(
+        'Standalone Parent portal is retired in this ScholarB Academy deployment.',
+      );
+    }
+
+    const requestTenant = request.tenant;
+    if (isSuperAdminOnly) {
+      throw new ForbiddenException(
+        'Platform administration endpoints are disabled in this ScholarB Academy deployment.',
       );
     }
 
     if (
       requestTenant &&
       (requestTenant.id === 'platform' ||
-        requestTenant.id === 'platform-global') &&
-      !isSuperAdmin
+        requestTenant.id === 'platform-global')
     ) {
       throw new ForbiddenException(
-        'Access denied: platform tenant context requires SUPER_ADMIN role.',
+        'Platform tenant context is disabled in this ScholarB Academy deployment.',
       );
     }
 
-    // Tenant Isolation Check: Non-SUPER_ADMIN must have a non-empty academyId matching the requested tenant
-    if (!isSuperAdmin) {
-      if (!user.academyId) {
-        throw new ForbiddenException(
-          'Access denied: user session is missing tenant membership.',
-        );
-      }
-      if (
-        requestTenant &&
-        requestTenant.id !== 'platform' &&
-        requestTenant.id !== 'platform-global' &&
-        user.academyId !== requestTenant.id
-      ) {
-        throw new ForbiddenException(
-          `Cross-tenant access forbidden: user does not belong to tenant "${requestTenant.name || requestTenant.id}".`,
-        );
-      }
+    // Strict institutional tenant isolation
+    if (!user.academyId) {
+      throw new ForbiddenException(
+        'Access denied: user session is missing institution membership.',
+      );
+    }
+    if (
+      requestTenant &&
+      user.academyId !== requestTenant.id
+    ) {
+      throw new ForbiddenException(
+        `Cross-institution access forbidden: user does not belong to "${requestTenant.name || requestTenant.id}".`,
+      );
     }
 
-    // If no specific permissions required for route, allow authenticated user within their tenant
+    // If no specific permissions required for route, allow authenticated user within their institution
     if (!requiredPermissions || requiredPermissions.length === 0) {
       return true;
     }
 
-    // Direct bypass for Super Admin, or Academy Admin within their own tenant
-    if (isSuperAdmin || user.role === 'ACADEMY_ADMIN') {
+    // Direct bypass for Academy Admin within their own institution
+    if (user.role === 'ACADEMY_ADMIN') {
       return true;
     }
 
@@ -193,13 +207,7 @@ export class RbacGuard implements CanActivate {
 
       for (const mapping of userRoles) {
         const role = mapping.role;
-        // Only system roles (academyId === null or exact match) grant admin bypass
-        if (
-          role.code === 'SUPER_ADMIN' &&
-          role.academyId === null
-        ) {
-          return true;
-        }
+        // Never allow legacy SUPER_ADMIN bypass in ScholarB Academy
         if (
           role.code === 'ACADEMY_ADMIN' &&
           (role.academyId === null || role.academyId === user.academyId)

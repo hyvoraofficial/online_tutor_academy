@@ -40,6 +40,7 @@ export const batchService = {
     const token = getAuthToken();
     const response = await fetch(`${API_BASE_URL}/academic/batches`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': token ? `Bearer ${token}` : '',
@@ -66,6 +67,7 @@ export const batchService = {
 
     const response = await fetch(`${API_BASE_URL}/academic/batches?${query.toString()}`, {
       method: 'GET',
+      credentials: 'include',
       headers: {
         'Authorization': token ? `Bearer ${token}` : '',
         'X-Academy-Subdomain': getSubdomain(),

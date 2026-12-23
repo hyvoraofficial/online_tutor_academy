@@ -1,25 +1,21 @@
 # ==========================================
-# HYVORA EduERP - Production Docker Compose
-# Architecture: Next.js Frontend + NestJS Backend -> Supabase PostgreSQL & Storage
+# ScholarB Academy - Docker Compose
+# Architecture: Next.js Frontend + NestJS Backend -> Independent PostgreSQL & Storage
 # ==========================================
 
 services:
-  # ----------------------------------------
-  # NestJS Backend API Service
-  # ----------------------------------------
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: hyvora-backend
+    container_name: scholarb-backend
     restart: unless-stopped
     env_file:
       - ./backend/.env
     environment:
       - NODE_ENV=production
       - PORT=3002
-      - CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002,https://hyvorademo.in,https://*.hyvora.in
-      - ENABLE_SWAGGER=true
+      - ENABLE_SWAGGER=false
     ports:
       - "3002:3002"
     healthcheck:
@@ -29,18 +25,15 @@ services:
       retries: 5
       start_period: 20s
     networks:
-      - hyvora-network
+      - scholarb-network
 
-  # ----------------------------------------
-  # Next.js Frontend Web Application Service
-  # ----------------------------------------
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: http://localhost:3002/api/v1
-    container_name: hyvora-frontend
+    container_name: scholarb-frontend
     restart: unless-stopped
     environment:
       - NODE_ENV=production
@@ -58,11 +51,8 @@ services:
       backend:
         condition: service_healthy
     networks:
-      - hyvora-network
+      - scholarb-network
 
-# ----------------------------------------
-# Isolated Application Network Bridge
-# ----------------------------------------
 networks:
-  hyvora-network:
+  scholarb-network:
     driver: bridge

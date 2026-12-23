@@ -32,6 +32,8 @@ import { LiveClassroomModal } from '@/components/live-classroom/LiveClassroomMod
 import { RecordedClassPlayerModal } from '@/components/recorded-classes/RecordedClassPlayerModal';
 import { StudentLiveExamList } from '@/components/live-exams/StudentLiveExamList';
 import { ReportCardModal } from '@/components/shared/ReportCardModal';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
+import { StudentLearningSection } from '@/components/student/StudentLearningSection';
 
 type PortalTab = 'DASHBOARD' | 'LIVE_CLASSES' | 'RECORDED_CLASSES' | 'LIVE_EXAMS' | 'PROFILE' | 'CURRICULUM' | 'BATCH' | 'ATTENDANCE' | 'FEES' | 'MATERIALS' | 'ASSIGNMENTS' | 'ANNOUNCEMENTS' | 'RESULTS';
 
@@ -234,6 +236,28 @@ export default function StudentDashboard() {
     fetchStudentData();
   }, [fetchStudentData]);
 
+  // Real-time cross-portal sync: updates immediately when Tutor posts classes, attendance, or assignments
+  useLiveRefresh(
+    () => {
+      fetchStudentLiveClasses();
+      fetchStudentRecordings();
+      if (student?.id) {
+        attendanceService
+          .getStudentSubjectWise(student.id)
+          .then((report) => setSubjectAttendanceReport(report))
+          .catch(() => {});
+      }
+      const batchId = student?.batchId || student?.batch?.id;
+      if (batchId) {
+        assignmentService
+          .findAllAssignments({ batchId })
+          .then((res) => setAssignments(res))
+          .catch(() => {});
+      }
+    },
+    { intervalMs: 6000, topics: ['classes', 'attendance', 'assignments', 'sessions', 'all'] },
+  );
+
   // Fetch subject-specific or overall study materials when student changes selected subject
   React.useEffect(() => {
     setIsLoadingMaterials(true);
@@ -279,7 +303,7 @@ export default function StudentDashboard() {
     const currentRole = role || useAuthStore.getState().role;
     const currentUser = user || useAuthStore.getState().user;
     const isTeacher = currentRole === 'TEACHER';
-    const isAdmin = currentRole === 'ACADEMY_ADMIN' || currentRole === 'SUPER_ADMIN';
+    const isAdmin = currentRole === 'ACADEMY_ADMIN';
 
     return (
       <div className="p-12 flex flex-col items-center justify-center text-center space-y-6 max-w-xl mx-auto my-8 border border-border rounded-3xl bg-card shadow-sm">
@@ -346,42 +370,12 @@ export default function StudentDashboard() {
             Welcome back, {student.firstName}!
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 font-bold mt-0.5">
-            Admission Code: {student.admissionNumber} • Course: {student.course?.name || 'NEET Medical'}
+            Admission Code: {student.admissionNumber} • Course: {student.course?.name || 'Not Assigned'}
           </p>
         </div>
         <Button variant="secondary" onClick={fetchStudentData} className="h-10 gap-1.5 shrink-0 font-bold cursor-pointer">
           <RefreshCw className="w-4 h-4" /> Refresh Data
         </Button>
-      </div>
-
-      {/* Tabs navigation bar */}
-      <div className="flex flex-nowrap sm:flex-wrap gap-2 border-b border-slate-200 pb-2 overflow-x-auto scrollbar-none">
-        {[
-          { id: 'DASHBOARD', label: 'Overview', icon: <GraduationCap className="w-4 h-4" /> },
-          { id: 'LIVE_CLASSES', label: 'Live Classes', icon: <Video className="w-4 h-4" /> },
-          { id: 'RECORDED_CLASSES', label: 'Recorded Classes', icon: <Film className="w-4 h-4" /> },
-          { id: 'LIVE_EXAMS', label: 'Live Exams (CBT)', icon: <HelpCircle className="w-4 h-4" /> },
-          { id: 'PROFILE', label: 'Profile', icon: <User className="w-4 h-4" /> },
-          { id: 'CURRICULUM', label: 'Course Track', icon: <BookOpen className="w-4 h-4" /> },
-          { id: 'BATCH', label: 'My Batch', icon: <Layers className="w-4 h-4" /> },
-          { id: 'ATTENDANCE', label: 'Subject Attendance', icon: <Calendar className="w-4 h-4" /> },
-          { id: 'MATERIALS', label: 'Study Materials', icon: <FileText className="w-4 h-4" /> },
-          { id: 'ASSIGNMENTS', label: 'Assignments', icon: <Book className="w-4 h-4" /> },
-          { id: 'FEES', label: 'Fees & Invoices', icon: <CreditCard className="w-4 h-4" /> },
-          { id: 'ANNOUNCEMENTS', label: 'Bulletins', icon: <Bell className="w-4 h-4" /> }
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as PortalTab)}
-            className={`flex items-center gap-2 px-3 sm:px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider rounded-xl border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-              activeTab === tab.id 
-                ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' 
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            {tab.icon} {tab.label}
-          </button>
-        ))}
       </div>
 
       {/* TAB CONTENT SECTIONS */}
@@ -392,15 +386,15 @@ export default function StudentDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <StatsCard
               title="Course Track"
-              value={student.course?.name || 'JEE Advanced'}
-              description={student.course?.code || 'JEE2027'}
-              icon={<BookOpen className="w-5 h-5 text-indigo-600" />}
+              value={student.course?.name || 'Not Assigned'}
+              description={student.course?.code || '—'}
+              icon={<BookOpen className="w-5 h-5 text-[#ff006e]" />}
             />
             <StatsCard
               title="Class Batch"
-              value={student.batch?.name || 'Batch A'}
-              description={student.batch?.code || 'EC-JEE-A'}
-              icon={<Layers className="w-5 h-5 text-indigo-600" />}
+              value={student.batch?.name || 'Not Assigned'}
+              description={student.batch?.code || '—'}
+              icon={<Layers className="w-5 h-5 text-[#ff006e]" />}
             />
             <StatsCard
               title="Overall Attendance"
@@ -410,7 +404,7 @@ export default function StudentDashboard() {
             />
             <StatsCard
               title="Branch"
-              value={student.branch?.name || 'Electronic City'}
+              value={student.branch?.name || 'ScholarB Online'}
               description="Primary Campus"
               icon={<Clock className="w-5 h-5 text-indigo-600" />}
             />
@@ -431,10 +425,10 @@ export default function StudentDashboard() {
               ))}
             </div>
           </Card>
+          {/* Merged My Learning & Available Courses with Pricing */}
+          <StudentLearningSection showCatalog compactHeader />
         </div>
       )}
-
-      {/* SECTION 2: PROFILE */}
       {activeTab === 'PROFILE' && (
         <Card className="space-y-6 border border-slate-200 bg-white shadow-xs">
           <div className="flex gap-4 items-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
@@ -776,18 +770,12 @@ export default function StudentDashboard() {
         <Card className="space-y-6">
           <div>
             <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">Announcements Feed</h3>
-            <p className="text-xs text-zinc-400 mt-0.5">Important announcements and dates from Hyvora administration staff.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Important announcements and dates from ScholarB Academy.</p>
           </div>
 
           <div className="space-y-4">
-            <div className="p-4 bg-zinc-50 dark:bg-zinc-900/60 border border-border rounded-2xl space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-primary">JEE Mock Test Schedule</span>
-                <span className="text-[10px] text-zinc-400">2 hours ago</span>
-              </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                The monthly JEE preparatory mock test is scheduled for next Saturday. Reporting time is 09:00 AM sharp at the Electronic City branch.
-              </p>
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500 text-center">
+              Live announcements posted by ScholarB Academy appear here in real time. Check your notifications bell and Messages tab for tutor updates.
             </div>
           </div>
         </Card>

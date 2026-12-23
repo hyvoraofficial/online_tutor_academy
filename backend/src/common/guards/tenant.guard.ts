@@ -8,7 +8,10 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 
 const DEFAULT_TENANT_DOMAIN_MAP: Record<string, string> = {
-  'eduerp.hyvorademo.in': 'hyvora',
+  'scholarb.com': 'scholarb',
+  'www.scholarb.com': 'scholarb',
+  'app.scholarb.com': 'scholarb',
+  'demo.scholarb.com': 'scholarb',
 };
 
 export function parseTenantDomainMap(raw?: string): Record<string, string> {
@@ -122,13 +125,14 @@ export class TenantGuard implements CanActivate {
       );
     }
 
-    // Platform context is strictly enforced to SUPER_ADMIN in AuthService and RbacGuard
+    // Platform / Super Admin context is disabled in ScholarB Academy single-institution deployment
     if (
       tenantIdentifier === 'platform' ||
       tenantIdentifier === 'platform-global'
     ) {
-      request.tenant = { id: 'platform', name: 'HYVORA Platform' };
-      return true;
+      throw new NotFoundException(
+        'Platform administration context is not enabled for this deployment.',
+      );
     }
 
     // Fetch exact matching non-deleted Academy by registered subdomain or custom domain

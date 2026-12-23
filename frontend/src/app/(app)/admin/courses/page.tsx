@@ -2,9 +2,9 @@
 
 import * as React from 'react';
 import { 
-  Plus, Search, Edit2, Trash2, BookOpen, RefreshCw, X, AlertTriangle, ArrowUp, ArrowDown, Eye, Book, Check, Layers
+  Plus, Search, Edit2, Trash2, BookOpen, RefreshCw, X, AlertTriangle, ArrowUp, ArrowDown, Eye, Book, Check, Layers, Clock, ShoppingBag, Tag
 } from 'lucide-react';
-import { courseService, Course } from '@/services/course.service';
+import { courseService, Course, formatCoursePrice, COURSE_CATEGORY_OPTIONS } from '@/services/course.service';
 import { branchService, Branch } from '@/services/branch.service';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -59,6 +59,13 @@ export default function CoursesPage() {
   const [formDescription, setFormDescription] = React.useState('');
   const [formBranchId, setFormBranchId] = React.useState('');
   const [formStatus, setFormStatus] = React.useState('active');
+  const [formPriceInr, setFormPriceInr] = React.useState('0');
+  const [formCategory, setFormCategory] = React.useState('ACADEMIC');
+  const [formDeliveryMode, setFormDeliveryMode] = React.useState('ONLINE');
+  const [formDuration, setFormDuration] = React.useState('8 weeks');
+  const [formCapacity, setFormCapacity] = React.useState('30');
+  const [formSkillTags, setFormSkillTags] = React.useState('');
+  const [formPublishMarketplace, setFormPublishMarketplace] = React.useState(true);
   const [formSubjects, setFormSubjects] = React.useState<SubjectFormRow[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -112,6 +119,13 @@ export default function CoursesPage() {
     setFormDescription('');
     setFormBranchId(branches[0]?.id || selectedBranchId || '');
     setFormStatus('active');
+    setFormPriceInr('');
+    setFormCategory('ACADEMIC');
+    setFormDeliveryMode('ONLINE');
+    setFormDuration('8 weeks');
+    setFormCapacity('30');
+    setFormSkillTags('');
+    setFormPublishMarketplace(true);
     setFormSubjects([
       { name: '', code: '', subjectType: 'theory', description: '', status: 'active' }
     ]);
@@ -125,6 +139,13 @@ export default function CoursesPage() {
     setFormDescription(course.description || '');
     setFormBranchId(course.branchId);
     setFormStatus(course.status);
+    setFormPriceInr(course.priceMinor ? String(Number(course.priceMinor) / 100) : '0');
+    setFormCategory(course.category || 'ACADEMIC');
+    setFormDeliveryMode((course.deliveryMode || 'ONLINE').toUpperCase());
+    setFormDuration(course.duration || '8 weeks');
+    setFormCapacity(String(course.capacity ?? 30));
+    setFormSkillTags(Array.isArray(course.skillTags) ? course.skillTags.join(', ') : '');
+    setFormPublishMarketplace(Boolean(course.products && course.products.length > 0));
     setFormSubjects([]);
     setIsEditModalOpen(true);
     
@@ -152,6 +173,15 @@ export default function CoursesPage() {
       return;
     }
 
+    const parsedPrice = formPriceInr.trim() === '' ? 0 : Number(formPriceInr);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      toast('Validation Error', 'Please enter a valid non-negative course price in INR.', 'error');
+      return;
+    }
+    const priceMinor = String(Math.round(parsedPrice * 100));
+    const skillTags = formSkillTags.split(',').map(s => s.trim()).filter(Boolean);
+    const capacity = Math.max(1, parseInt(formCapacity, 10) || 30);
+
     setIsSubmitting(true);
     try {
       await courseService.create({
@@ -160,9 +190,23 @@ export default function CoursesPage() {
         description: formDescription || undefined,
         branchId: formBranchId,
         status: formStatus,
+        priceMinor,
+        currency: 'INR',
+        category: formCategory,
+        deliveryMode: formDeliveryMode,
+        duration: formDuration.trim() || undefined,
+        capacity,
+        skillTags,
+        publishToMarketplace: formPublishMarketplace,
         subjects: filteredSubs,
       });
-      toast('Success', 'Course and subjects created successfully.', 'success');
+      toast(
+        'Success',
+        formPublishMarketplace
+          ? 'Course created with price & published to the Student Marketplace.'
+          : 'Course and subjects created successfully.',
+        'success',
+      );
       setIsCreateModalOpen(false);
       fetchCourses();
     } catch (err: any) {
@@ -183,6 +227,15 @@ export default function CoursesPage() {
       return;
     }
 
+    const parsedPrice = formPriceInr.trim() === '' ? 0 : Number(formPriceInr);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      toast('Validation Error', 'Please enter a valid non-negative course price in INR.', 'error');
+      return;
+    }
+    const priceMinor = String(Math.round(parsedPrice * 100));
+    const skillTags = formSkillTags.split(',').map(s => s.trim()).filter(Boolean);
+    const capacity = Math.max(1, parseInt(formCapacity, 10) || 30);
+
     setIsSubmitting(true);
     try {
       await courseService.update(selectedCourse.id, {
@@ -191,9 +244,17 @@ export default function CoursesPage() {
         description: formDescription || undefined,
         branchId: formBranchId,
         status: formStatus,
+        priceMinor,
+        currency: 'INR',
+        category: formCategory,
+        deliveryMode: formDeliveryMode,
+        duration: formDuration.trim() || undefined,
+        capacity,
+        skillTags,
+        publishToMarketplace: formPublishMarketplace,
         subjects: filteredSubs,
       });
-      toast('Success', 'Course and syllabus updated successfully.', 'success');
+      toast('Success', 'Course, pricing & Marketplace listing updated successfully.', 'success');
       setIsEditModalOpen(false);
       if (viewCourseDetail && viewCourseDetail.id === selectedCourse.id) {
         handleOpenViewSyllabus(selectedCourse);
@@ -287,14 +348,14 @@ export default function CoursesPage() {
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#323f44]">
             Course Management & Curriculum Syllabus
           </h1>
-          <p className="text-xs text-slate-600 font-extrabold mt-1">
-            Provision academic courses, configure curriculum branches, and inspect mapped subject syllabuses.
+          <p className="text-xs text-slate-600 font-semibold mt-1">
+            Provision academic courses, configure curriculum tracks, and inspect mapped subject syllabuses.
           </p>
         </div>
-        <Button onClick={handleOpenCreateModal} className="h-10 shrink-0 gap-2 font-bold bg-primary hover:bg-primary/90 text-white rounded-xl shadow-xs cursor-pointer" disabled={branches.length === 0}>
+        <Button onClick={handleOpenCreateModal} className="h-10 shrink-0 gap-2 font-bold bg-[#ff006e] hover:bg-[#e50063] text-white rounded-full px-5 shadow-xs cursor-pointer" disabled={branches.length === 0}>
           <Plus className="w-4 h-4" /> Create Course
         </Button>
       </div>
@@ -312,23 +373,11 @@ export default function CoursesPage() {
           />
         </div>
         <div className="flex flex-wrap w-full md:w-auto gap-3 items-center justify-end">
-          {/* Branch Filter */}
-          <select
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary shadow-xs cursor-pointer"
-          >
-            <option value="">All Branches</option>
-            {branches.map(b => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-
           {/* Status Filter */}
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary shadow-xs cursor-pointer"
+            className="h-10 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#ff006e] shadow-xs cursor-pointer"
           >
             <option value="">All Statuses</option>
             <option value="active">Active</option>
@@ -341,123 +390,154 @@ export default function CoursesPage() {
         </div>
       </Card>
 
-      {/* Main Table view */}
-      <Card className="overflow-hidden border border-slate-200 bg-white shadow-xs">
+      {/* Main Responsive Card Grid View */}
+      <div>
         {isLoading ? (
-          <div className="p-16 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-            <p className="text-xs font-extrabold text-slate-600 animate-pulse">Loading Course List...</p>
-          </div>
+          <Card className="p-16 flex flex-col items-center justify-center gap-3 border border-slate-200 bg-white shadow-xs">
+            <div className="w-8 h-8 rounded-full border-4 border-[#ff006e] border-t-transparent animate-spin" />
+            <p className="text-xs font-extrabold text-slate-600 animate-pulse">Loading Courses...</p>
+          </Card>
         ) : courses.length === 0 ? (
-          <div className="p-16 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-500">
+          <Card className="p-16 flex flex-col items-center justify-center text-center space-y-4 border border-slate-200 bg-white shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-[#fff0f6] flex items-center justify-center text-[#ff006e]">
               <BookOpen className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-black text-slate-950">No Courses Provisioned</h3>
-              <p className="text-xs text-slate-600 font-bold max-w-sm">
-                No matching course records found in this academy branch layout.
+              <h3 className="text-base font-black text-[#323f44]">No Courses Provisioned</h3>
+              <p className="text-xs text-slate-600 font-semibold max-w-sm">
+                No matching course records found.
               </p>
             </div>
-            <Button onClick={handleOpenCreateModal} className="h-9 gap-2 font-bold" disabled={branches.length === 0}>
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              disabled={branches.length === 0}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-[#ff006e] hover:bg-[#e50063] px-4 text-xs font-bold text-white cursor-pointer"
+            >
               <Plus className="w-4 h-4" /> Provision First Course
-            </Button>
-          </div>
+            </button>
+          </Card>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100 text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                  <th className="px-6 py-4">Course Detail</th>
-                  <th className="px-6 py-4">Code</th>
-                  <th className="px-6 py-4">Mapped Branch</th>
-                  <th className="px-6 py-4">Syllabus & Subjects</th>
-                  <th className="px-6 py-4">Description</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-bold text-slate-900">
-                {courses.map((course) => (
-                  <tr key={course.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenViewSyllabus(course)}
-                        className="flex flex-col text-left group cursor-pointer focus:outline-none"
-                      >
-                        <span className="font-extrabold text-slate-950 text-sm group-hover:text-indigo-600 group-hover:underline transition-colors flex items-center gap-1.5">
-                          <BookOpen className="w-4 h-4 text-indigo-600 shrink-0" />
-                          {course.name}
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="px-2 py-1 bg-slate-100 border border-slate-200 text-slate-900 text-xs rounded font-extrabold font-mono">
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {courses.map((course) => (
+                <div
+                  key={course.id}
+                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-[#ff006e] hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    {/* Top Row: Code + Status */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff0f6] border border-[#ffc2dc] px-2.5 py-0.5 text-[10px] font-bold font-mono text-[#ff006e]">
+                        <BookOpen className="h-3 w-3" />
                         {course.code}
                       </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-slate-900 font-bold text-xs">
-                        {course.branch?.name || 'Not mapped'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenViewSyllabus(course)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-black bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
-                        title="Inspect Course Syllabus & Subjects"
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                        {course.subjects && course.subjects.length > 0
-                          ? `${course.subjects.length} Subjects`
-                          : 'View Syllabus'}
-                      </button>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-xs text-slate-600 font-semibold truncate max-w-xs block">
-                        {course.description || 'No description provided'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
                       <Badge variant={course.status === 'active' ? 'success' : 'neutral'}>
                         {course.status}
                       </Badge>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => handleOpenViewSyllabus(course)}
-                          className="p-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:text-indigo-600 hover:border-indigo-400 transition-colors cursor-pointer shadow-xs"
-                          title="View Syllabus Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenEditModal(course)}
-                          className="p-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:text-indigo-600 hover:border-indigo-400 transition-colors cursor-pointer shadow-xs"
-                          title="Edit Course & Syllabus"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenDelete(course)}
-                          className="p-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:text-rose-600 hover:border-rose-400 transition-colors cursor-pointer shadow-xs"
-                          title="Archive Course"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                    </div>
+
+                    {/* Title */}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenViewSyllabus(course)}
+                      className="text-left block w-full cursor-pointer focus:outline-none"
+                    >
+                      <h3 className="text-base font-bold text-[#323f44] group-hover:text-[#ff006e] transition-colors leading-snug">
+                        {course.name}
+                      </h3>
+                    </button>
+
+                    {/* Description */}
+                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 min-h-[2.25rem]">
+                      {course.description || 'No description provided for this course.'}
+                    </p>
+
+                    {/* Price + Business Metadata Row */}
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                      <div>
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">Course Fee</span>
+                        <span className="text-base font-black text-[#323f44]">
+                          {formatCoursePrice(course.priceMinor, course.currency || 'INR')}
+                        </span>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {course.category && (
+                          <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-[#323f44]">
+                            {course.category.replace(/_/g, ' ')}
+                          </span>
+                        )}
+                        <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          {(course.deliveryMode || 'ONLINE').toUpperCase()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Duration, Skills & Marketplace Sync */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                      {course.duration && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">
+                          <Clock className="h-3 w-3" /> {course.duration}
+                        </span>
+                      )}
+                      {course.products && course.products.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-emerald-700 font-bold">
+                          <ShoppingBag className="h-2.5 w-2.5" /> In Marketplace
+                        </span>
+                      )}
+                      {Array.isArray(course.skillTags) && course.skillTags.slice(0, 2).map((tag) => (
+                        <span key={tag} className="inline-flex items-center gap-0.5 rounded-full bg-[#fff0f6] border border-[#ffc2dc] px-2 py-0.5 text-[#ff006e]">
+                          <Tag className="h-2.5 w-2.5" /> {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Card Footer: Syllabus Pill + Actions */}
+                  <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenViewSyllabus(course)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-[#fff0f6] border border-slate-200 hover:border-[#ffc2dc] px-3 py-1.5 text-[11px] font-bold text-[#323f44] hover:text-[#ff006e] transition-colors cursor-pointer"
+                      title="Inspect Course Syllabus & Subjects"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      {course.subjects && course.subjects.length > 0
+                        ? `${course.subjects.length} Subjects`
+                        : 'View Syllabus'}
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleOpenViewSyllabus(course)}
+                        className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-[#ff006e] hover:border-[#ffc2dc] transition-colors cursor-pointer"
+                        title="View Syllabus Details"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleOpenEditModal(course)}
+                        className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-[#ff006e] hover:border-[#ffc2dc] transition-colors cursor-pointer"
+                        title="Edit Course & Syllabus"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleOpenDelete(course)}
+                        className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-300 transition-colors cursor-pointer"
+                        title="Archive Course"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="rounded-2xl border border-slate-200 px-6 py-4 flex items-center justify-between bg-white shadow-xs">
                 <span className="text-xs text-slate-600 font-bold uppercase">
                   Showing {courses.length} of {total} entries
                 </span>
@@ -483,7 +563,7 @@ export default function CoursesPage() {
             )}
           </div>
         )}
-      </Card>
+      </div>
 
       {/* VIEW SYLLABUS & SUBJECTS DRAWER */}
       {isViewSyllabusOpen && viewCourseDetail && (
@@ -526,19 +606,30 @@ export default function CoursesPage() {
               </div>
 
               {/* Course Metadata */}
-              <div className="grid grid-cols-3 gap-3 text-xs font-bold bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
-                <div className="p-2.5 bg-indigo-50 rounded-xl border border-indigo-200">
-                  <span className="text-indigo-700 block text-[10px] uppercase font-black">Course Code</span>
-                  <span className="text-sm font-black text-indigo-950 font-mono">{viewCourseDetail.code}</span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-bold bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-center">
+                <div className="p-2.5 bg-[#fff0f6] rounded-xl border border-[#ffc2dc]">
+                  <span className="text-[#ff006e] block text-[10px] uppercase font-black">Price</span>
+                  <span className="text-sm font-black text-[#323f44]">
+                    {formatCoursePrice(viewCourseDetail.priceMinor, viewCourseDetail.currency || 'INR')}
+                  </span>
                 </div>
                 <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                  <span className="text-slate-600 block text-[10px] uppercase font-extrabold">Campus Branch</span>
-                  <span className="text-xs font-black text-slate-900 truncate block mt-0.5">{viewCourseDetail.branch?.name || 'All Campuses'}</span>
+                  <span className="text-slate-600 block text-[10px] uppercase font-extrabold">Category</span>
+                  <span className="text-xs font-black text-[#323f44] block mt-0.5">
+                    {(viewCourseDetail.category || 'GENERAL').replace(/_/g, ' ')}
+                  </span>
+                </div>
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                  <span className="text-slate-600 block text-[10px] uppercase font-extrabold">Mode / Duration</span>
+                  <span className="text-xs font-black text-[#323f44] block mt-0.5">
+                    {(viewCourseDetail.deliveryMode || 'ONLINE').toUpperCase()}
+                    {viewCourseDetail.duration ? ` · ${viewCourseDetail.duration}` : ''}
+                  </span>
                 </div>
                 <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200">
-                  <span className="text-emerald-700 block text-[10px] uppercase font-extrabold">Total Subjects</span>
-                  <span className="text-sm font-black text-emerald-800">
-                    {viewCourseDetail.subjects?.length || 0} Subjects
+                  <span className="text-emerald-700 block text-[10px] uppercase font-extrabold">Marketplace</span>
+                  <span className="text-xs font-black text-emerald-800 block mt-0.5">
+                    {viewCourseDetail.products && viewCourseDetail.products.length > 0 ? 'Listed' : 'Unlisted'}
                   </span>
                 </div>
               </div>
@@ -662,6 +753,87 @@ export default function CoursesPage() {
                   </select>
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Course Price (₹ INR) *"
+                  id="priceInr"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={formPriceInr}
+                  onChange={(e) => setFormPriceInr(e.target.value)}
+                  placeholder="e.g. 4000"
+                  required
+                />
+                <div className="flex flex-col gap-1.5 w-full">
+                  <label className="text-xs font-bold text-slate-700">
+                    Category / Vertical
+                  </label>
+                  <select
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value)}
+                    className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#ff006e] font-bold text-slate-900 cursor-pointer shadow-xs"
+                  >
+                    {COURSE_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5 w-full">
+                  <label className="text-xs font-bold text-slate-700">
+                    Delivery Mode
+                  </label>
+                  <select
+                    value={formDeliveryMode}
+                    onChange={(e) => setFormDeliveryMode(e.target.value)}
+                    className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#ff006e] font-bold text-slate-900 cursor-pointer shadow-xs"
+                  >
+                    <option value="ONLINE">Online</option>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="OFFLINE">Offline</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Duration"
+                  id="duration"
+                  value={formDuration}
+                  onChange={(e) => setFormDuration(e.target.value)}
+                  placeholder="e.g. 8 weeks"
+                />
+                <Input
+                  label="Max Capacity"
+                  id="capacity"
+                  type="number"
+                  min="1"
+                  value={formCapacity}
+                  onChange={(e) => setFormCapacity(e.target.value)}
+                  placeholder="30"
+                />
+                <Input
+                  label="Skill Tags (comma separated)"
+                  id="skillTags"
+                  value={formSkillTags}
+                  onChange={(e) => setFormSkillTags(e.target.value)}
+                  placeholder="CNC, G-Code, Safety"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#ffc2dc] bg-[#fff0f6] px-3.5 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formPublishMarketplace}
+                  onChange={(e) => setFormPublishMarketplace(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#ff006e]"
+                />
+                <span className="text-xs text-[#323f44] leading-snug">
+                  <strong className="block">List in Student Marketplace automatically</strong>
+                  Students will see this price and can purchase via ScholarB Wallet or self-pay (UPI / Bank Transfer).
+                </span>
+              </label>
 
               <div className="flex flex-col gap-1.5 w-full">
                 <label className="text-xs font-bold text-slate-700">
@@ -827,6 +999,83 @@ export default function CoursesPage() {
                   </select>
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Course Price (₹ INR) *"
+                  id="editPriceInr"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={formPriceInr}
+                  onChange={(e) => setFormPriceInr(e.target.value)}
+                  required
+                />
+                <div className="flex flex-col gap-1.5 w-full">
+                  <label className="text-xs font-bold text-slate-700">
+                    Category / Vertical
+                  </label>
+                  <select
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value)}
+                    className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#ff006e] font-bold text-slate-900 cursor-pointer shadow-xs"
+                  >
+                    {COURSE_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5 w-full">
+                  <label className="text-xs font-bold text-slate-700">
+                    Delivery Mode
+                  </label>
+                  <select
+                    value={formDeliveryMode}
+                    onChange={(e) => setFormDeliveryMode(e.target.value)}
+                    className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#ff006e] font-bold text-slate-900 cursor-pointer shadow-xs"
+                  >
+                    <option value="ONLINE">Online</option>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="OFFLINE">Offline</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Duration"
+                  id="editDuration"
+                  value={formDuration}
+                  onChange={(e) => setFormDuration(e.target.value)}
+                />
+                <Input
+                  label="Max Capacity"
+                  id="editCapacity"
+                  type="number"
+                  min="1"
+                  value={formCapacity}
+                  onChange={(e) => setFormCapacity(e.target.value)}
+                />
+                <Input
+                  label="Skill Tags (comma separated)"
+                  id="editSkillTags"
+                  value={formSkillTags}
+                  onChange={(e) => setFormSkillTags(e.target.value)}
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#ffc2dc] bg-[#fff0f6] px-3.5 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formPublishMarketplace}
+                  onChange={(e) => setFormPublishMarketplace(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#ff006e]"
+                />
+                <span className="text-xs text-[#323f44] leading-snug">
+                  <strong className="block">Keep listed &amp; synced in Student Marketplace</strong>
+                  Price and status updates immediately reflect in the Student Marketplace &amp; Course Catalogue.
+                </span>
+              </label>
 
               <div className="flex flex-col gap-1.5 w-full">
                 <label className="text-xs font-bold text-slate-700">

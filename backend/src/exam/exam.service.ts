@@ -403,7 +403,7 @@ export class ExamService {
     return {
       institution: {
         id: student.academy.id,
-        name: student.academy.name || 'Hyvora Academy',
+        name: student.academy.name || 'ScholarB Academy',
         subdomain: student.academy.subdomain,
         branchName: student.branch?.name || 'Main Campus',
         branchCode: student.branch?.code || 'HQ',

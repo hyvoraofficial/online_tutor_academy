@@ -5,6 +5,13 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 
+// Guarantee safe string serialization for Prisma BigInt minor-unit monetary fields globally
+if (!(BigInt.prototype as any).toJSON) {
+  (BigInt.prototype as any).toJSON = function toJSON() {
+    return this.toString();
+  };
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -15,6 +22,9 @@ async function bootstrap() {
   const expressApp = app.getHttpAdapter().getInstance();
   if (typeof expressApp?.disable === 'function') {
     expressApp.disable('x-powered-by');
+  }
+  if (typeof expressApp?.set === 'function') {
+    expressApp.set('trust proxy', process.env.TRUST_PROXY === 'false' ? false : 1);
   }
   const isProduction = process.env.NODE_ENV === 'production';
   app.use((_req: any, res: any, next: () => void) => {
@@ -63,22 +73,11 @@ async function bootstrap() {
     : [];
 
   const defaultAllowedOrigins = isProduction
-    ? [
-        'https://eduerp.hyvorademo.in',
-        '*.hyvorademo.in',
-        'hyvorademo.in',
-        '*.hyvora.io',
-        'hyvora.io',
-      ]
+    ? []
     : [
-        'https://eduerp.hyvorademo.in',
         'http://localhost:3001',
         'http://localhost:3000',
         'http://localhost:3002',
-        '*.hyvorademo.in',
-        'hyvorademo.in',
-        '*.hyvora.io',
-        'hyvora.io',
       ];
 
   const allowedOriginsList = [...configuredOrigins, ...defaultAllowedOrigins];
@@ -153,6 +152,8 @@ async function bootstrap() {
       'Accept',
       'Origin',
       'X-Requested-With',
+      'X-CSRF-Token',
+      'Idempotency-Key',
     ],
     exposedHeaders: ['Set-Cookie'],
   });
@@ -161,9 +162,9 @@ async function bootstrap() {
   const enableSwagger = process.env.ENABLE_SWAGGER === 'true' || !isProduction;
   if (enableSwagger) {
     const config = new DocumentBuilder()
-      .setTitle('HYVORA EduERP API')
+      .setTitle('ScholarB Academy API')
       .setDescription(
-        'Enterprise REST API documentation for HYVORA EduERP multi-tenant ERP database portals.',
+        'REST API documentation for the ScholarB Academy online tutoring, academic, and business management platform.',
       )
       .setVersion('1.0')
       .addBearerAuth()
@@ -177,7 +178,7 @@ async function bootstrap() {
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3002;
   await app.listen(port, '0.0.0.0');
   console.log(
-    `🚀 HYVORA EduERP Backend running in [${process.env.NODE_ENV || 'development'}] mode on port ${port}`,
+    `ScholarB Academy API running in [${process.env.NODE_ENV || 'development'}] mode (APP_MODE=${process.env.APP_MODE || 'demo'}) on port ${port}`,
   );
 }
 

@@ -68,7 +68,7 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col justify-center items-center px-4 py-10">
+    <div className="sb-auth-page min-h-screen flex flex-col justify-center items-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center">
           <Link href="/">
@@ -78,14 +78,14 @@ function LoginFormContent() {
 
         <div className="sb-card p-6 sm:p-8">
           <div className="text-center">
-            <h1 className="text-xl font-bold text-slate-900">Sign in to ScholarB Academy</h1>
+            <h1 className="text-xl font-bold text-[#323f44]">Sign in to ScholarB Academy</h1>
             <p className="mt-1 text-xs text-slate-500">
               Select your portal and enter your registered credentials.
             </p>
           </div>
 
-          {/* Exactly Four Primary Portals — Zero Super Admin */}
-          <div className="mt-5 grid grid-cols-2 gap-2">
+          {/* Exactly Three Primary Portals — Zero Super Admin / Parent */}
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2">
             {PORTAL_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = selectedRole === opt.role;
@@ -94,15 +94,15 @@ function LoginFormContent() {
                   key={opt.role}
                   type="button"
                   onClick={() => setSelectedRole(opt.role)}
-                  className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer ${
                     active
-                      ? 'border-teal-600 bg-teal-50 text-teal-900 shadow-xs'
+                      ? 'border-[#ff006e] bg-[#fff0f6] text-[#323f44] shadow-xs'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-teal-700' : 'text-slate-400'}`} />
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#ff006e]' : 'text-slate-400'}`} />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold leading-tight">{opt.label}</div>
+                    <div className="text-xs font-bold leading-tight">{opt.label}</div>
                     <div className="truncate text-[10px] text-slate-500">{opt.desc}</div>
                   </div>
                 </button>
@@ -137,7 +137,7 @@ function LoginFormContent() {
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="block text-xs font-medium text-slate-700">Password</label>
-                <Link href="/reset-password" className="text-xs font-medium text-teal-700 hover:text-teal-800">
+                <Link href="/reset-password" className="text-xs font-medium text-[#ff006e] hover:text-[#e50063]">
                   Forgot password?
                 </Link>
               </div>
@@ -174,7 +174,7 @@ function LoginFormContent() {
 
           <p className="mt-6 text-center text-xs text-slate-500">
             New family?{' '}
-            <Link href="/book-demo" className="font-semibold text-teal-700 hover:text-teal-800">
+            <Link href="/book-demo" className="font-semibold text-[#ff006e] hover:text-[#e50063]">
               Book a free demo session
             </Link>
           </p>
@@ -186,7 +186,7 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <React.Suspense fallback={<div className="min-h-screen bg-[#f8fafc]" />}>
+    <React.Suspense fallback={<div className="sb-auth-page min-h-screen" />}>
       <LoginFormContent />
     </React.Suspense>
   );

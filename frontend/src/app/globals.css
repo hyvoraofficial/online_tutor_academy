@@ -34,7 +34,7 @@
   color-scheme: light;
 }
 
-@theme inline {
+@theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary-color);
@@ -144,4 +144,592 @@ html, body {
 
 .animate-slide-in {
   animation: slide-in 0.2s ease-out;
+}
+
+/* =====================================================================
+   HYVORA-ONE THEME 1: "ICE" (Exact tokens & glassmorphism)
+   Deep ocean navy chrome + bright radial ocean frosted glass workspace
+   ===================================================================== */
+[data-ui-theme="ice"] {
+  --frame: #1E366D;
+  --sidebar: linear-gradient(180deg, #1A2650 0%, #173A66 40%, #04506A 100%);
+  --topbar: linear-gradient(90deg, #1A2650 0%, #173A66 40%, #04506A 100%);
+  --sidebar-active: #1D5A84;
+  --workspace: #EEF2F7;
+  --card: rgba(255, 255, 255, 0.74);
+  --border: #E3E8F0;
+  --text: #111827;
+  --muted: #6B7280;
+  --accent: #2E91DD;
+  --button: #111827;
+
+  /* Status & icon tile palette */
+  --tile-red: #E5533D;
+  --tile-green: #33A05A;
+  --tile-purple: #7561E8;
+  --tile-amber: #E8900F;
+  --tile-blue: #2E91DD;
+  --tile-navy: #1F2742;
+
+  /* Map ScholarB core tokens seamlessly to Ice */
+  --sb-primary: #2E91DD;
+  --sb-primary-hover: #1D5A84;
+  --sb-primary-deep: #173A66;
+  --sb-primary-soft: rgba(46, 145, 221, 0.12);
+  --sb-primary-tint: rgba(46, 145, 221, 0.28);
+  --sb-dark: #111827;
+  --sb-bg-main: #EEF2F7;
+  --sb-bg-page: #EEF4FA;
+  --sb-surface: rgba(255, 255, 255, 0.74);
+  --sb-border: #E3E8F0;
+  --sb-text-dark: #111827;
+  --sb-text-muted: #6B7280;
+
+  --primary-color: #2E91DD;
+  --secondary-color: #1E366D;
+  --color-primary: #2E91DD;
+  --color-secondary: #1E366D;
+  --background: #EEF2F7;
+  --foreground: #111827;
+  --card-foreground: #111827;
+  --radius: 16px;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Dynamic Tailwind color scale remap for legacy pages */
+  --color-teal-50: #eff7fd;
+  --color-teal-100: #dceef9;
+  --color-teal-200: #b7dcf3;
+  --color-teal-300: #82c2ea;
+  --color-teal-400: #4ca5df;
+  --color-teal-500: #2E91DD;
+  --color-teal-600: #2E91DD;
+  --color-teal-700: #1D5A84;
+  --color-teal-800: #173A66;
+  --color-teal-900: #1A2650;
+
+  --color-indigo-50: #eff7fd;
+  --color-indigo-100: #dceef9;
+  --color-indigo-200: #b7dcf3;
+  --color-indigo-300: #82c2ea;
+  --color-indigo-400: #4ca5df;
+  --color-indigo-500: #2E91DD;
+  --color-indigo-600: #2E91DD;
+  --color-indigo-700: #1D5A84;
+  --color-indigo-800: #173A66;
+  --color-indigo-900: #1A2650;
+
+  --color-violet-50: #eff7fd;
+  --color-violet-100: #dceef9;
+  --color-violet-200: #b7dcf3;
+  --color-violet-300: #82c2ea;
+  --color-violet-400: #4ca5df;
+  --color-violet-500: #2E91DD;
+  --color-violet-600: #2E91DD;
+  --color-violet-700: #1D5A84;
+  --color-violet-800: #173A66;
+  --color-violet-900: #1A2650;
+}
+
+/* =====================================================================
+   HYVORA-ONE THEME 2: "WATER" (Exact frosted sheer ocean glass design)
+   ===================================================================== */
+[data-ui-theme="water"] {
+  --frame: #153953;
+  --sidebar: linear-gradient(180deg, rgba(16, 42, 66, 0.86) 0%, rgba(14, 66, 89, 0.84) 52%, rgba(9, 82, 102, 0.88) 100%);
+  --topbar: linear-gradient(90deg, rgba(16, 42, 66, 0.86) 0%, rgba(14, 66, 89, 0.84) 52%, rgba(9, 82, 102, 0.88) 100%);
+  --sidebar-active: rgba(255, 255, 255, 0.18);
+  --workspace: #D6EAF6;
+  --card: rgba(255, 255, 255, 0.56);
+  --border: rgba(255, 255, 255, 0.72);
+  --text: #0F2239;
+  --muted: #4A637D;
+  --accent: #2692DF;
+  --button: #162B47;
+
+  --tile-red: #E5533D;
+  --tile-green: #33A05A;
+  --tile-purple: #7561E8;
+  --tile-amber: #E8900F;
+  --tile-blue: #2692DF;
+  --tile-navy: #162B47;
+
+  --sb-primary: #2692DF;
+  --sb-primary-hover: #164066;
+  --sb-primary-deep: #0F2239;
+  --sb-primary-soft: rgba(255, 255, 255, 0.58);
+  --sb-primary-tint: rgba(255, 255, 255, 0.82);
+  --sb-dark: #0F2239;
+  --sb-bg-main: #D6EAF6;
+  --sb-bg-page: #D6EAF6;
+  --sb-surface: rgba(255, 255, 255, 0.58);
+  --sb-border: rgba(255, 255, 255, 0.72);
+  --sb-text-dark: #0F2239;
+  --sb-text-muted: #4A637D;
+
+  --primary-color: #2692DF;
+  --secondary-color: #153953;
+  --color-primary: #2692DF;
+  --color-secondary: #153953;
+  --background: #D6EAF6;
+  --foreground: #0F2239;
+  --card-foreground: #0F2239;
+  --radius: 18px;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-teal-50: #e8f5fc;
+  --color-teal-100: #d1ebfa;
+  --color-teal-200: #a6d8f4;
+  --color-teal-300: #72c6ec;
+  --color-teal-400: #46aee5;
+  --color-teal-500: #2692DF;
+  --color-teal-600: #2692DF;
+  --color-teal-700: #164066;
+  --color-teal-800: #13314A;
+  --color-teal-900: #0F2239;
+
+  --color-indigo-50: #e8f5fc;
+  --color-indigo-100: #d1ebfa;
+  --color-indigo-200: #a6d8f4;
+  --color-indigo-300: #72c6ec;
+  --color-indigo-400: #46aee5;
+  --color-indigo-500: #2692DF;
+  --color-indigo-600: #2692DF;
+  --color-indigo-700: #164066;
+  --color-indigo-800: #13314A;
+  --color-indigo-900: #0F2239;
+
+  --color-violet-50: #e8f5fc;
+  --color-violet-100: #d1ebfa;
+  --color-violet-200: #a6d8f4;
+  --color-violet-300: #72c6ec;
+  --color-violet-400: #46aee5;
+  --color-violet-500: #2692DF;
+  --color-violet-600: #2692DF;
+  --color-violet-700: #164066;
+  --color-violet-800: #13314A;
+  --color-violet-900: #0F2239;
+}
+
+/* Typography & Body Backgrounds for Ice / Water */
+[data-ui-theme="ice"],
+[data-ui-theme="ice"] body {
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background:
+    radial-gradient(circle at 16% 12%, rgba(255, 255, 255, 0.9) 0%, transparent 46%),
+    radial-gradient(circle at 84% 18%, rgba(145, 206, 242, 0.48) 0%, transparent 52%),
+    radial-gradient(circle at 72% 88%, rgba(92, 186, 214, 0.36) 0%, transparent 56%),
+    linear-gradient(135deg, #EEF4FA 0%, #DCEBF7 48%, #CBE1F1 100%);
+  color: #111827;
+}
+
+[data-ui-theme="water"],
+[data-ui-theme="water"] body {
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: linear-gradient(135deg, #13314A 0%, #1C5573 48%, #13445E 100%);
+  color: #0F2239;
+}
+
+/* Portal Workspace Glass Surfaces */
+[data-ui-theme="ice"] .sb-workspace,
+[data-ui-theme="ice"] .sb-qa-hub {
+  background:
+    radial-gradient(circle at 16% 12%, rgba(255, 255, 255, 0.9) 0%, transparent 46%),
+    radial-gradient(circle at 84% 18%, rgba(145, 206, 242, 0.48) 0%, transparent 52%),
+    radial-gradient(circle at 72% 88%, rgba(92, 186, 214, 0.36) 0%, transparent 56%),
+    linear-gradient(135deg, #EEF4FA 0%, #DCEBF7 48%, #CBE1F1 100%);
+}
+
+[data-ui-theme="water"] .sb-workspace,
+[data-ui-theme="water"] .sb-qa-hub {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.72) 0%, transparent 45%),
+    radial-gradient(circle at 82% 24%, rgba(114, 198, 236, 0.45) 0%, transparent 52%),
+    radial-gradient(circle at 78% 86%, rgba(44, 165, 196, 0.38) 0%, transparent 54%),
+    linear-gradient(135deg, rgba(229, 241, 251, 0.94) 0%, rgba(196, 226, 244, 0.9) 48%, rgba(151, 208, 228, 0.88) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Deep Ocean Gradient Sidebar & Navbar for Ice / Water */
+[data-ui-theme="ice"] .sb-sidebar {
+  background: var(--sidebar) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-ui-theme="water"] .sb-sidebar {
+  background: var(--sidebar) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+[data-ui-theme="ice"] .sb-sidebar-header,
+[data-ui-theme="ice"] .sb-sidebar-footer,
+[data-ui-theme="water"] .sb-sidebar-header,
+[data-ui-theme="water"] .sb-sidebar-footer {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-ui-theme="ice"] .sb-navbar,
+[data-ui-theme="water"] .sb-navbar {
+  background: var(--topbar) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Crisp light logo, links, and profile inside dark ocean chrome */
+[data-ui-theme="ice"] .sb-sidebar .sb-logo-title,
+[data-ui-theme="water"] .sb-sidebar .sb-logo-title,
+[data-ui-theme="ice"] .sb-navbar .sb-logo-title,
+[data-ui-theme="water"] .sb-navbar .sb-logo-title {
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-sidebar .sb-logo-sub,
+[data-ui-theme="water"] .sb-sidebar .sb-logo-sub,
+[data-ui-theme="ice"] .sb-navbar .sb-logo-sub,
+[data-ui-theme="water"] .sb-navbar .sb-logo-sub {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+[data-ui-theme="ice"] .sb-sidebar .sb-logo-badge,
+[data-ui-theme="water"] .sb-sidebar .sb-logo-badge,
+[data-ui-theme="ice"] .sb-navbar .sb-logo-badge,
+[data-ui-theme="water"] .sb-navbar .sb-logo-badge {
+  background-color: var(--accent) !important;
+}
+
+[data-ui-theme="ice"] .sb-sidebar .sb-portal-badge,
+[data-ui-theme="water"] .sb-sidebar .sb-portal-badge {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-nav-item,
+[data-ui-theme="water"] .sb-nav-item {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+
+[data-ui-theme="ice"] .sb-nav-item svg,
+[data-ui-theme="water"] .sb-nav-item svg {
+  color: rgba(255, 255, 255, 0.76) !important;
+}
+
+[data-ui-theme="ice"] .sb-nav-item:hover,
+[data-ui-theme="water"] .sb-nav-item:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-nav-active {
+  background: #1D5A84 !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(46, 145, 221, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+[data-ui-theme="water"] .sb-nav-active {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.32) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(6, 26, 44, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+[data-ui-theme="ice"] .sb-sidebar-footer span,
+[data-ui-theme="water"] .sb-sidebar-footer span,
+[data-ui-theme="ice"] .sb-sidebar-footer button,
+[data-ui-theme="water"] .sb-sidebar-footer button,
+[data-ui-theme="ice"] .sb-navbar nav a,
+[data-ui-theme="water"] .sb-navbar nav a,
+[data-ui-theme="ice"] .sb-navbar span,
+[data-ui-theme="water"] .sb-navbar span,
+[data-ui-theme="ice"] .sb-navbar button,
+[data-ui-theme="water"] .sb-navbar button,
+[data-ui-theme="ice"] .sb-navbar a,
+[data-ui-theme="water"] .sb-navbar a {
+  color: #ffffff;
+}
+
+[data-ui-theme="ice"] .sb-navbar .border-slate-200,
+[data-ui-theme="water"] .sb-navbar .border-slate-200 {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+[data-ui-theme="ice"] .sb-navbar .hover\:bg-slate-100:hover,
+[data-ui-theme="water"] .sb-navbar .hover\:bg-slate-100:hover {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+[data-ui-theme="ice"] .sb-navbar .text-slate-700,
+[data-ui-theme="water"] .sb-navbar .text-slate-700,
+[data-ui-theme="ice"] .sb-navbar .text-\[\#323f44\],
+[data-ui-theme="water"] .sb-navbar .text-\[\#323f44\],
+[data-ui-theme="ice"] .sb-navbar .text-slate-500,
+[data-ui-theme="water"] .sb-navbar .text-slate-500 {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+/* Frosted Glass Cards across entire app for Ice & Water */
+[data-ui-theme="ice"] .sb-workspace .bg-white.rounded-2xl,
+[data-ui-theme="ice"] .sb-workspace .bg-white.rounded-3xl,
+[data-ui-theme="ice"] .sb-qa-hub .bg-white.rounded-2xl,
+[data-ui-theme="ice"] .sb-qa-hub .bg-white.rounded-3xl,
+[data-ui-theme="ice"] .sb-workspace .rounded-xl.bg-white {
+  background-color: rgba(255, 255, 255, 0.74) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(255, 255, 255, 0.78) !important;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04), 0 12px 28px rgba(23, 58, 102, 0.06);
+}
+
+[data-ui-theme="water"] .sb-workspace .bg-white.rounded-2xl,
+[data-ui-theme="water"] .sb-workspace .bg-white.rounded-3xl,
+[data-ui-theme="water"] .sb-qa-hub .bg-white.rounded-2xl,
+[data-ui-theme="water"] .sb-qa-hub .bg-white.rounded-3xl,
+[data-ui-theme="water"] .sb-workspace .rounded-xl.bg-white {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.42) 100%) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-color: rgba(255, 255, 255, 0.72) !important;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px rgba(15, 45, 75, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Remap ScholarB hot-pink utility classes inside Ice & Water themes */
+[data-ui-theme="ice"] .bg-\[\#ff006e\],
+[data-ui-theme="water"] .bg-\[\#ff006e\] {
+  background-color: var(--button) !important;
+}
+
+[data-ui-theme="ice"] .hover\:bg-\[\#e50063\]:hover,
+[data-ui-theme="water"] .hover\:bg-\[\#e50063\]:hover {
+  background-color: var(--accent) !important;
+}
+
+[data-ui-theme="ice"] .text-\[\#ff006e\],
+[data-ui-theme="water"] .text-\[\#ff006e\] {
+  color: var(--accent) !important;
+}
+
+[data-ui-theme="ice"] .bg-\[\#fff0f6\],
+[data-ui-theme="water"] .bg-\[\#fff0f6\] {
+  background-color: var(--sb-primary-soft) !important;
+}
+
+[data-ui-theme="ice"] .border-\[\#ffc2dc\],
+[data-ui-theme="water"] .border-\[\#ffc2dc\] {
+  border-color: var(--sb-primary-tint) !important;
+}
+
+[data-ui-theme="ice"] .border-\[\#ff006e\],
+[data-ui-theme="water"] .border-\[\#ff006e\],
+[data-ui-theme="ice"] .hover\:border-\[\#ff006e\]:hover,
+[data-ui-theme="water"] .hover\:border-\[\#ff006e\]:hover {
+  border-color: var(--accent) !important;
+}
+
+[data-ui-theme="ice"] .text-\[\#323f44\],
+[data-ui-theme="water"] .text-\[\#323f44\] {
+  color: var(--text) !important;
+}
+
+/* Preserve readable white button labels when Ice/Water hover toggles bg */
+[data-ui-theme="ice"] .sb-navbar .bg-\[\#fff0f6\],
+[data-ui-theme="water"] .sb-navbar .bg-\[\#fff0f6\] {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-navbar .bg-\[\#fff0f6\] svg,
+[data-ui-theme="water"] .sb-navbar .bg-\[\#fff0f6\] svg {
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-navbar .bg-\[\#ff006e\],
+[data-ui-theme="water"] .sb-navbar .bg-\[\#ff006e\] {
+  background-color: var(--accent) !important;
+}
+
+/* Override inline pink badge & avatar tints inside Ice/Water ocean sidebar */
+[data-ui-theme="ice"] .sb-nav-item > span.ml-auto,
+[data-ui-theme="water"] .sb-nav-item > span.ml-auto,
+[data-ui-theme="ice"] .sb-sidebar-footer .rounded-full,
+[data-ui-theme="water"] .sb-sidebar-footer .rounded-full {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-navbar .rounded-full.uppercase,
+[data-ui-theme="water"] .sb-navbar .rounded-full.uppercase {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+}
+
+/* =====================================================================
+   AUTH PAGES (/login, /register, /reset-password) — Ice & Water Themes
+   ===================================================================== */
+.sb-auth-page {
+  background-color: #f7f7f7;
+}
+
+[data-ui-theme="ice"] .sb-auth-page {
+  background:
+    radial-gradient(circle at 16% 12%, rgba(255, 255, 255, 0.92) 0%, transparent 46%),
+    radial-gradient(circle at 84% 18%, rgba(145, 206, 242, 0.5) 0%, transparent 52%),
+    radial-gradient(circle at 72% 88%, rgba(92, 186, 214, 0.38) 0%, transparent 56%),
+    linear-gradient(135deg, #EEF4FA 0%, #DCEBF7 48%, #CBE1F1 100%) !important;
+}
+
+[data-ui-theme="water"] .sb-auth-page {
+  background:
+    radial-gradient(circle at 18% 15%, rgba(114, 198, 236, 0.32) 0%, transparent 46%),
+    radial-gradient(circle at 82% 82%, rgba(44, 165, 196, 0.34) 0%, transparent 52%),
+    linear-gradient(135deg, #13314A 0%, #1C5573 48%, #13445E 100%) !important;
+}
+
+[data-ui-theme="water"] .sb-auth-page .sb-logo-title {
+  color: #ffffff !important;
+}
+
+[data-ui-theme="water"] .sb-auth-page .sb-logo-sub {
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+
+[data-ui-theme="ice"] .sb-auth-page .sb-card {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 12px 40px rgba(23, 58, 102, 0.1) !important;
+}
+
+[data-ui-theme="water"] .sb-auth-page .sb-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(232, 244, 252, 0.72) 100%) !important;
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.82) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 24px 60px rgba(6, 26, 44, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+/* Primary CTA gradient button across Ice / Water */
+[data-ui-theme="ice"] .sb-gradient-cta,
+[data-ui-theme="water"] .sb-gradient-cta {
+  background-color: var(--button) !important;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.18) !important;
+}
+
+[data-ui-theme="ice"] .sb-gradient-cta:hover,
+[data-ui-theme="water"] .sb-gradient-cta:hover {
+  background-color: var(--accent) !important;
+  box-shadow: 0 10px 28px rgba(46, 145, 221, 0.3) !important;
+}
+
+[data-ui-theme="ice"] .sb-focus:focus-visible,
+[data-ui-theme="ice"] .sb-focus:focus,
+[data-ui-theme="water"] .sb-focus:focus-visible,
+[data-ui-theme="water"] .sb-focus:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(46, 145, 221, 0.22) !important;
+}
+
+/* Complete hover, group-hover, ring, and focus color remapping for Ice & Water */
+[data-ui-theme="ice"] .text-\[\#e50063\],
+[data-ui-theme="water"] .text-\[\#e50063\],
+[data-ui-theme="ice"] .text-\[\#c40055\],
+[data-ui-theme="water"] .text-\[\#c40055\],
+[data-ui-theme="ice"] .hover\:text-\[\#ff006e\]:hover,
+[data-ui-theme="water"] .hover\:text-\[\#ff006e\]:hover,
+[data-ui-theme="ice"] .group:hover .group-hover\:text-\[\#ff006e\],
+[data-ui-theme="water"] .group:hover .group-hover\:text-\[\#ff006e\] {
+  color: var(--accent) !important;
+}
+
+[data-ui-theme="ice"] .hover\:bg-\[\#ff006e\]:hover,
+[data-ui-theme="water"] .hover\:bg-\[\#ff006e\]:hover {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .hover\:bg-\[\#fff0f6\]:hover,
+[data-ui-theme="water"] .hover\:bg-\[\#fff0f6\]:hover,
+[data-ui-theme="ice"] .hover\:bg-\[\#fff8fb\]:hover,
+[data-ui-theme="water"] .hover\:bg-\[\#fff8fb\]:hover {
+  background-color: var(--sb-primary-soft) !important;
+}
+
+[data-ui-theme="ice"] .hover\:border-\[\#ffc2dc\]:hover,
+[data-ui-theme="water"] .hover\:border-\[\#ffc2dc\]:hover {
+  border-color: var(--sb-primary-tint) !important;
+}
+
+[data-ui-theme="ice"] .focus\:ring-\[\#ff006e\]:focus,
+[data-ui-theme="water"] .focus\:ring-\[\#ff006e\]:focus,
+[data-ui-theme="ice"] .ring-\[\#ff006e\]\/15,
+[data-ui-theme="water"] .ring-\[\#ff006e\]\/15 {
+  --tw-ring-color: color-mix(in srgb, var(--accent) 26%, transparent) !important;
+}
+
+/* Keep solid action buttons white-on-navy/blue with crisp contrast */
+[data-ui-theme="ice"] .bg-\[\#ff006e\],
+[data-ui-theme="water"] .bg-\[\#ff006e\] {
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .bg-\[\#ff006e\] svg,
+[data-ui-theme="water"] .bg-\[\#ff006e\] svg {
+  color: #ffffff !important;
+}
+
+[data-ui-theme="ice"] .sb-workspace .bg-white,
+[data-ui-theme="water"] .sb-workspace .bg-white {
+  border-color: var(--sb-border);
+}
+
+/* Explicit runtime safety overrides for Tailwind primary & indigo-600/700 tokens */
+[data-ui-theme="ice"] .bg-primary,
+[data-ui-theme="water"] .bg-primary,
+[data-ui-theme="ice"] .bg-indigo-600,
+[data-ui-theme="water"] .bg-indigo-600,
+[data-ui-theme="ice"] .bg-teal-600,
+[data-ui-theme="water"] .bg-teal-600 {
+  background-color: var(--accent) !important;
+}
+
+[data-ui-theme="ice"] .bg-primary\/10,
+[data-ui-theme="water"] .bg-primary\/10,
+[data-ui-theme="ice"] .bg-primary\/5,
+[data-ui-theme="water"] .bg-primary\/5,
+[data-ui-theme="ice"] .bg-primary\/20,
+[data-ui-theme="water"] .bg-primary\/20 {
+  background-color: var(--sb-primary-soft) !important;
+}
+
+[data-ui-theme="ice"] .border-primary,
+[data-ui-theme="water"] .border-primary,
+[data-ui-theme="ice"] .border-primary\/20,
+[data-ui-theme="water"] .border-primary\/20,
+[data-ui-theme="ice"] .border-primary\/30,
+[data-ui-theme="water"] .border-primary\/30 {
+  border-color: var(--sb-primary-tint) !important;
+}
+
+[data-ui-theme="ice"] .text-primary,
+[data-ui-theme="water"] .text-primary,
+[data-ui-theme="ice"] .text-indigo-600,
+[data-ui-theme="water"] .text-indigo-600,
+[data-ui-theme="ice"] .text-indigo-700,
+[data-ui-theme="water"] .text-indigo-700,
+[data-ui-theme="ice"] .text-teal-600,
+[data-ui-theme="water"] .text-teal-600,
+[data-ui-theme="ice"] .text-teal-700,
+[data-ui-theme="water"] .text-teal-700 {
+  color: var(--accent) !important;
 }

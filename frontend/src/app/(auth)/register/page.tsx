@@ -51,7 +51,7 @@ export default function ParentEnquiryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] px-4 py-10">
+    <div className="sb-auth-page min-h-screen px-4 py-10">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <Link href="/"><ScholarBLogo /></Link>

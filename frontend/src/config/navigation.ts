@@ -7,6 +7,31 @@ export interface NavigationItem {
   badge?: string;
 }
 
+export function isFinanceAccount(email?: string | null): boolean {
+  const normalized = (email || '').trim().toLowerCase();
+  return (
+    normalized === 'finance@scholarb.example' ||
+    normalized.startsWith('finance@') ||
+    normalized.startsWith('finance.')
+  );
+}
+
+export const FINANCE_NAVIGATION_ITEMS: NavigationItem[] = [
+  { title: 'Wallet & Ledger', href: '/admin/wallets', icon: 'Wallet', badge: 'INR' },
+  { title: 'Sponsors & Grants', href: '/admin/sponsors', icon: 'HandCoins' },
+  { title: 'Marketplace & Orders', href: '/admin/marketplace', icon: 'ShoppingBag' },
+  { title: 'Finance & Invoices', href: '/admin/finance', icon: 'Receipt' },
+  { title: 'Fee Structure', href: '/admin/fee-structure', icon: 'FileSpreadsheet' },
+  { title: 'Fee Collection', href: '/admin/fees', icon: 'CreditCard' },
+  { title: 'Payments', href: '/admin/payments', icon: 'Landmark' },
+  { title: 'Packages & Credits', href: '/admin/packages', icon: 'Package' },
+  { title: 'Tutor Compensation', href: '/admin/compensation', icon: 'Banknote' },
+  { title: 'Reports & Export', href: '/admin/reports', icon: 'BarChart3' },
+  { title: 'Announcements', href: '/admin/announcements', icon: 'Megaphone' },
+];
+
+export const FINANCE_ALLOWED_ROUTES = FINANCE_NAVIGATION_ITEMS.map((i) => i.href);
+
 export const NAVIGATION_ITEMS: Record<UserRole, NavigationItem[]> = {
   ACADEMY_ADMIN: [
     { title: 'Executive Dashboard', href: '/admin', icon: 'LayoutDashboard' },

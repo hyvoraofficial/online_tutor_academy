@@ -46,7 +46,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col justify-center items-center px-4 py-10">
+    <div className="sb-auth-page min-h-screen flex flex-col justify-center items-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center">
           <ScholarBLogo />

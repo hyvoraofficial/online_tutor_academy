@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { ScholarBLogo } from '@/components/shared/ScholarBLogo';
+import { useUiTheme, UiTheme } from '@/providers/UiThemeProvider';
 
 interface CredentialRow {
   username: string;
@@ -320,17 +321,111 @@ function CredentialsTable({
   );
 }
 
+const THEME_CARDS: Array<{
+  id: UiTheme;
+  name: string;
+  subtitle: string;
+  sidebarBg: string;
+  topbarBg: string;
+  workspaceBg: string;
+  cardBg: string;
+  cardBorder: string;
+  accent: string;
+  buttonBg: string;
+  fontLabel: string;
+}> = [
+  {
+    id: 'scholarb',
+    name: 'ScholarB',
+    subtitle: 'Signature vibrant pink & charcoal light theme',
+    sidebarBg: '#FFFFFF',
+    topbarBg: '#FFFFFF',
+    workspaceBg: '#F7F7F7',
+    cardBg: '#FFFFFF',
+    cardBorder: '#E5E5E5',
+    accent: '#FF006E',
+    buttonBg: '#FF006E',
+    fontLabel: 'Roboto · Default',
+  },
+  {
+    id: 'ice',
+    name: 'Ice',
+    subtitle: 'Deep ocean navy frame with crisp frosted glass',
+    sidebarBg: 'linear-gradient(180deg, #1A2650 0%, #173A66 40%, #04506A 100%)',
+    topbarBg: 'linear-gradient(90deg, #1A2650 0%, #173A66 40%, #04506A 100%)',
+    workspaceBg: 'linear-gradient(135deg, #EEF4FA 0%, #DCEBF7 48%, #CBE1F1 100%)',
+    cardBg: 'rgba(255, 255, 255, 0.74)',
+    cardBorder: 'rgba(255, 255, 255, 0.78)',
+    accent: '#2E91DD',
+    buttonBg: '#111827',
+    fontLabel: 'Inter · Frosted Light',
+  },
+  {
+    id: 'water',
+    name: 'Water',
+    subtitle: 'Sheer translucent ocean glass with luminous depth',
+    sidebarBg: 'linear-gradient(180deg, rgba(16,42,66,0.92) 0%, rgba(14,66,89,0.9) 52%, rgba(9,82,102,0.94) 100%)',
+    topbarBg: 'linear-gradient(90deg, rgba(16,42,66,0.92) 0%, rgba(14,66,89,0.9) 52%, rgba(9,82,102,0.94) 100%)',
+    workspaceBg: 'linear-gradient(135deg, rgba(229,241,251,0.95) 0%, rgba(196,226,244,0.92) 48%, rgba(151,208,228,0.92) 100%)',
+    cardBg: 'linear-gradient(135deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.44) 100%)',
+    cardBorder: 'rgba(255, 255, 255, 0.75)',
+    accent: '#2692DF',
+    buttonBg: '#162B47',
+    fontLabel: 'Inter · Sheer Glass',
+  },
+];
+
 export function QaTestingHub() {
+  const { uiTheme, setUiTheme } = useUiTheme();
+  const isFloating = uiTheme === 'ice' || uiTheme === 'water';
+
   return (
-    <div className="min-h-screen bg-[#f7f7f7] text-[#323f44]">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 h-16 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div
+      className={
+        isFloating
+          ? 'sb-qa-hub min-h-screen p-2.5 md:p-3 flex flex-col gap-3'
+          : 'sb-qa-hub min-h-screen bg-[#f7f7f7] text-[#323f44]'
+      }
+      style={
+        isFloating
+          ? {
+              background:
+                uiTheme === 'water'
+                  ? 'linear-gradient(135deg, #13314A 0%, #1C5573 48%, #13445E 100%)'
+                  : 'var(--frame)',
+            }
+          : undefined
+      }
+    >
+      {/* Top Header — Classic flat for ScholarB; curved floating rounded-[18px] for Ice & Water */}
+      <header
+        className={
+          isFloating
+            ? 'sb-navbar sticky top-2.5 z-40 rounded-[18px] border border-white/20 px-4 py-2.5 text-white shadow-[0_8px_28px_rgba(8,24,48,0.18)] backdrop-blur-xl md:top-3'
+            : 'sb-navbar sticky top-0 z-40 h-16 border-b border-slate-200 bg-white/95 backdrop-blur-xs'
+        }
+        style={isFloating ? { background: 'var(--topbar)' } : undefined}
+      >
+        <div className={isFloating ? 'flex h-11 items-center justify-between gap-4' : 'mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8'}>
           <div className="flex items-center gap-3">
-            <ScholarBLogo />
-            <span className="hidden sm:inline-flex items-center rounded-full bg-[#fff0f6] border border-[#ffc2dc] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#ff006e]">
-              Portal Access Hub
-            </span>
+            {isFloating ? (
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-white/25 bg-white/15 text-sm font-bold text-white">
+                  SB
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <p className="text-[13px] font-bold text-white">ScholarB Academy</p>
+                  <p className="text-[10px] text-white/70">Portal Access Hub</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <ScholarBLogo />
+                <span className="hidden sm:inline-flex items-center rounded-full bg-[#fff0f6] border border-[#ffc2dc] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#ff006e]">
+                  Portal Access Hub
+                </span>
+              </>
+            )}
           </div>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-[#323f44]">
@@ -347,7 +442,11 @@ export function QaTestingHub() {
 
           <Link
             href="/login"
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#ff006e] hover:bg-[#e50063] px-5 text-xs font-bold text-white shadow-sm transition-colors shrink-0"
+            className={
+              isFloating
+                ? 'inline-flex h-10 items-center gap-2 rounded-[12px] bg-[var(--accent)] px-4 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 shrink-0'
+                : 'inline-flex h-10 items-center gap-2 rounded-full bg-[#ff006e] hover:bg-[#e50063] px-5 text-xs font-bold text-white shadow-sm transition-colors shrink-0'
+            }
           >
             <LogIn className="h-4 w-4" />
             <span>Open Login Portal</span>
@@ -355,7 +454,139 @@ export function QaTestingHub() {
         </div>
       </header>
 
+      <div
+        className={
+          isFloating
+            ? 'sb-workspace hyvora-workspace-glass rounded-[20px] shadow-sm flex-1'
+            : ''
+        }
+      >
       <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+        {/* Theme Selector Cards (above Hero) */}
+        <section id="themes" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-black text-[#323f44]">Select Portal Theme</h2>
+              <p className="text-xs text-slate-600">
+                Choose a design system below — it applies immediately across Home, Login, Admin, Finance, Tutor, and Student portals.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#fff0f6] border border-[#ffc2dc] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ff006e]">
+              Active: {THEME_CARDS.find((t) => t.id === uiTheme)?.name || 'ScholarB'}
+            </span>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {THEME_CARDS.map((t) => {
+              const selected = uiTheme === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setUiTheme(t.id)}
+                  className={`group text-left rounded-2xl border-2 bg-white p-3.5 transition-all cursor-pointer shadow-xs hover:shadow-md ${
+                    selected
+                      ? 'border-[#ff006e] ring-2 ring-[#ff006e]/15'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {/* Live Mini UI Preview */}
+                  <div
+                    className="rounded-xl overflow-hidden border border-slate-200/80 h-28 flex"
+                    style={{ background: t.workspaceBg }}
+                  >
+                    <div
+                      className="w-12 shrink-0 p-2 flex flex-col gap-1.5 border-r border-black/5"
+                      style={{ background: t.sidebarBg }}
+                    >
+                      <span
+                        className="h-4 w-4 rounded-full"
+                        style={{ backgroundColor: t.accent }}
+                      />
+                      <span
+                        className="h-1.5 w-full rounded-full mt-1"
+                        style={{ backgroundColor: t.id === 'scholarb' ? 'rgba(255,0,110,0.22)' : 'rgba(255,255,255,0.34)' }}
+                      />
+                      <span
+                        className="h-1.5 w-4/5 rounded-full"
+                        style={{ backgroundColor: t.id === 'scholarb' ? '#E5E7EB' : 'rgba(255,255,255,0.18)' }}
+                      />
+                      <span
+                        className="h-1.5 w-3/4 rounded-full"
+                        style={{ backgroundColor: t.id === 'scholarb' ? '#E5E7EB' : 'rgba(255,255,255,0.18)' }}
+                      />
+                    </div>
+                    <div className="flex-1 flex flex-col min-w-0">
+                      <div
+                        className="h-6 px-2.5 flex items-center justify-between border-b border-black/5"
+                        style={{ background: t.topbarBg }}
+                      >
+                        <span
+                          className="h-1.5 w-10 rounded-full"
+                          style={{ backgroundColor: t.id === 'scholarb' ? '#D1D5DB' : 'rgba(255,255,255,0.36)' }}
+                        />
+                        <span
+                          className="h-3 w-8 rounded-full"
+                          style={{ backgroundColor: t.buttonBg }}
+                        />
+                      </div>
+                      <div className="flex-1 p-2 grid grid-cols-2 gap-1.5">
+                        <div
+                          className="rounded-lg p-1.5 border"
+                          style={{ background: t.cardBg, borderColor: t.cardBorder }}
+                        >
+                          <span className="block h-1.5 w-7 rounded-full mb-1" style={{ backgroundColor: t.accent }} />
+                          <span className="block h-1 w-10 rounded-full bg-slate-300/70" />
+                        </div>
+                        <div
+                          className="rounded-lg p-1.5 border"
+                          style={{ background: t.cardBg, borderColor: t.cardBorder }}
+                        >
+                          <span className="block h-1.5 w-6 rounded-full mb-1 bg-slate-400/60" />
+                          <span className="block h-1 w-9 rounded-full bg-slate-300/70" />
+                        </div>
+                        <div
+                          className="col-span-2 rounded-lg p-1.5 border flex items-center justify-between"
+                          style={{ background: t.cardBg, borderColor: t.cardBorder }}
+                        >
+                          <span className="block h-1.5 w-16 rounded-full bg-slate-400/50" />
+                          <span className="block h-2.5 w-8 rounded-full" style={{ backgroundColor: t.accent }} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card Label */}
+                  <div className="flex items-center justify-between gap-2 pt-3 px-1">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-black text-[#323f44]">{t.name}</span>
+                        <span className="text-[10px] font-semibold text-slate-500">{t.fontLabel}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{t.subtitle}</p>
+                    </div>
+                    <span
+                      className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold shrink-0 ${
+                        selected
+                          ? 'bg-[#ff006e] text-white'
+                          : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'
+                      }`}
+                    >
+                      {selected ? (
+                        <>
+                          <Check className="h-3 w-3" /> Active
+                        </>
+                      ) : (
+                        'Select'
+                      )}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Hero / Environment Overview */}
         <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-xs space-y-6">
           <div className="flex flex-wrap items-center gap-2">
@@ -531,12 +762,18 @@ export function QaTestingHub() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-6 mt-10">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <footer
+        className={
+          isFloating
+            ? 'border-t border-white/50 bg-white/40 py-6 mt-6 rounded-b-[20px]'
+            : 'border-t border-slate-200 bg-white py-6 mt-10'
+        }
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
           <span className="font-semibold text-[#323f44]">© 2026 ScholarB Academy — Independent White-Label Platform</span>
-          <span>Portal Access Home Page · Do not publish simplified credentials to production.</span>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

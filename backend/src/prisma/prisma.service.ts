@@ -28,8 +28,8 @@ export class PrismaService
               ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA } : {}),
             }
           : undefined,
-        max: 20,
-        idleTimeoutMillis: 30000,
+        max: 5,
+        idleTimeoutMillis: 10000,
         connectionTimeoutMillis: 10000,
         keepAlive: true,
       });

@@ -65,10 +65,10 @@ export class AuthService {
     });
 
     // 2. Username login support (non-email identifiers strictly scoped to the requested academy)
-    // 2.0 Explicit local-demo-only username aliases (NEVER active in APP_MODE=production).
-    //     Maps simple presentation usernames to existing DB records; still executes full
+    // 2.0 Short username aliases (enabled across all environments unless DISABLE_USERNAME_ALIASES=true).
+    //     Maps short usernames to DB records within the requested academy; still executes full
     //     DB lookup, active-status check, bcrypt password verification, role check & JWT issuance.
-    if (!user && !isEmailInput && !isPlatformContext && process.env.APP_MODE === 'demo' && process.env.NODE_ENV !== 'production') {
+    if (!user && !isEmailInput && !isPlatformContext && process.env.DISABLE_USERNAME_ALIASES !== 'true') {
       const DEMO_USERNAME_ALIASES: Record<string, string> = {
         admin: 'director@scholarb.example',
         director: 'director@scholarb.example',

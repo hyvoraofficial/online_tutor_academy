@@ -31,7 +31,14 @@ export default function GlobalError({
         <Button onClick={() => reset()} variant="primary" size="sm">
           Reload Workspace
         </Button>
-        <Button onClick={() => window.location.href = '/'} variant="outline" size="sm">
+        <Button
+          onClick={() => {
+            const base = (process.env.NEXT_PUBLIC_BASE_PATH || '').trim().replace(/\/+$/, '');
+            window.location.href = `${base}/`;
+          }}
+          variant="outline"
+          size="sm"
+        >
           Back to Homepage
         </Button>
       </div>

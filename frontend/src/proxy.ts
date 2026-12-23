@@ -12,7 +12,10 @@ export function proxy(request: NextRequest) {
 
   // Super Admin portal and standalone Parent portal are retired — block all access.
   if (pathname.startsWith('/super-admin') || pathname.startsWith('/parent')) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = '/login';
+    loginUrl.search = '';
+    return NextResponse.redirect(loginUrl);
   }
 
   const protectedRoutes = ['/admin', '/tutor', '/teacher', '/student'];
@@ -21,7 +24,9 @@ export function proxy(request: NextRequest) {
   if (isProtectedRoute) {
     const authToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
     if (!authToken) {
-      const loginUrl = new URL('/login', request.url);
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = '/login';
+      loginUrl.search = '';
       loginUrl.searchParams.set('returnUrl', pathname);
       return NextResponse.redirect(loginUrl);
     }

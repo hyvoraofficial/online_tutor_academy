@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+const rawBasePath = (process.env.NEXT_PUBLIC_BASE_PATH || '').trim();
+const normalizedBasePath = rawBasePath
+  ? `/${rawBasePath.replace(/^\/+|\/+$/g, '')}`
+  : '';
+
 const nextConfig: NextConfig = {
+  ...(normalizedBasePath ? { basePath: normalizedBasePath } : {}),
   ...(process.env.VERCEL ? {} : { output: 'standalone' }),
   reactStrictMode: true,
   poweredByHeader: false,
